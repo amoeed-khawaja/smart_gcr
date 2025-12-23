@@ -1,0 +1,386 @@
+Smart GRC Engineering plan
+Focus on:
+1.	Overall architecture (backend-first, modular).
+2.	Core data model for phase 1.
+3.	Step-by-step backend implementation plan (with code skeletons).
+4.	GitHub workflow pattern for every use case.
+ 
+1. High-Level Architecture (Backend-First)
+1.1 Style
+•	Architecture style: Modular monolith (one Spring Boot app, clean packages per module).
+•	Backend: Java 17+, Spring Boot 3.x
+o	Spring Web (REST)
+o	Spring Data JPA (MySQL)
+o	Spring Security (JWT or session; we’ll align with your admission system)
+o	Validation (jakarta.validation)
+o	MapStruct / manual mappers for DTOs
+•	Database: MySQL 8 (InnoDB)
+•	Frontend: React (Phase 2, after API is stable)
+•	Testing tools initially: Postman + Spring Boot tests
+1.2 Logical Module Breakdown (packages)
+Inside a single Maven module (for now):
+src/main/java/com/smartgrc
+•	common
+o	shared classes: BaseEntity, exceptions, paging, auditing.
+•	config
+o	Spring configurations (security, JPA, bean configs).
+•	security
+o	JWT filters, user details, auth endpoints.
+•	user
+o	User, Role, Permission entities, services, controllers.
+•	program
+o	Programs & Standards & Requirements.
+•	control
+o	Controls & Implementations.
+•	risk
+o	Risks, assessments, mitigations.
+•	compliance
+o	Assessments, exceptions.
+•	audit
+o	Audits, findings, actions.
+•	incident
+o	Incidents, tasks.
+•	policy
+o	Policies, versions, acknowledgements.
+
+Each domain package will follow a consistent structure:
+
+ 
+
+2. Phase 1 Scope (Backend First)
+To keep it manageable, Phase 1 backend will cover:
+1.	Identity & Access
+o	User, Role, Permission, basic auth.
+2.	Programs & Standards
+o	Program, Standard, StandardRequirement.
+3.	Control Library & Implementations
+o	Control, Implementation.
+4.	Risk Register (basic)
+o	Risk, RiskAssessment (inherent vs residual), RiskMitigation links.
+We can add compliance, audit, incidents, policies as Phase 2–3 after this core is solid.
+ 
+3. Core Data Model (Phase 1)
+Entity names and relationships (simplified):
+3.1 Identity & Access
+•	User
+o	id, username, email, password, status, lastLogin, etc.
+o	Many-to-Many with Role.
+•	Role
+o	id, name (e.g., ROLE_ADMIN, ROLE_RISK_MANAGER), description.
+o	Many-to-Many with Permission.
+•	Permission
+o	id, code (e.g., RISK_VIEW, CONTROL_EDIT), description.
+3.2 Programs & Standards
+•	Program
+o	id, name, description, owner, status.
+•	Standard
+o	id, name, type (EXTERNAL / INTERNAL), version, source.
+•	StandardRequirement
+o	id, standard, code (e.g., A.5.1), title, description, category.
+•	ProgramStandard (join table or just ManyToMany)
+o	Links Program ↔ Standard.
+3.3 Controls & Implementations
+•	Control
+o	id, code, name, description, type, category, enforcement, owner, status, frequency.
+•	ControlStandardMapping
+o	control, standardRequirement, optional program.
+•	Implementation
+o	id, control, name, description, status, owner, optional assetId ref.
+3.4 Risk
+•	Risk
+o	id, title, description, category, businessOwner, riskOwner, status.
+•	RiskAssessment
+o	id, risk, assessmentType (INHERENT / RESIDUAL), likelihood, impact, score, assessmentDate, assessor.
+•	RiskMitigation
+o	id, risk, implementation, description, effectiveness.
+Later, we’ll add RiskReviewHistory, Project, Incident, Assessment, etc.
+ 
+4. Step-by-Step Backend Roadmap
+Let’s define a concrete order of work. For each step, I’ll also show the GitHub workflow pattern you can follow every time.
+Step 0 – Create GitHub Repo & Base Branches
+1.	Create a new repo on GitHub: OpenGRC-Backend (or any name).
+2.	Locally:
+git clone <your_repo_url>
+cd SmartGRC
+git checkout -b main
+git push -u origin main
+git checkout -b dev
+git push -u origin dev
+
+Pattern:
+•	main = stable, release.
+•	dev = integration branch.
+•	per feature/use-case: feature/<short-name>.
+
+
+Step 1 – Generate Basic Spring Boot Project Goal: Have a running “hello world” Spring Boot app connected to MySQL.
+1.1 Create the project (Maven) Use Spring Initializr (or IntelliJ wizard):
+•	Dependencies:
+•	Spring Web
+•	Spring Data JPA
+•	Spring Security
+•	Validation
+•	MySQL Driver
+•	Lombok (if you use it in admission app)
+•	Group: com.opengrc Artifact: opengrc-backend
+This will create a standard structure.
+1.2 Basic application.yml
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/opengrc?useSSL=false&serverTimezone=UTC
+    username: opengrc_user
+    password: opengrc_password
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+server:
+  port: 8080
+
+1.3 Main Application Class
+
+package com.smartgrc;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class OpenGrcApplication {
+    public static void main(String[] args) {
+        SpringApplication.run(OpenGrcApplication.class, args);
+    }
+}
+
+
+
+
+
+
+1.4 GitHub workflow for Step 1
+git checkout dev
+git checkout -b feature/project-setup
+
+# add generated project files, application.yml, etc.
+git status
+git add .
+git commit -m "Initial Spring Boot project setup with MySQL config"
+
+git push -u origin feature/project-setup
+
+On GitHub:
+Open PR from feature/project-setup → dev.
+Review and merge.
+Locally:
+git checkout dev
+git pull origin dev
+(Only merge dev into main when you have a stable “phase” ready.)
+
+Step 2 – Core Identity Model (User, Role, Permission) Goal: Database schema for identity, with JPA entities & repositories.
+2.1 Create branch
+git checkout dev
+git checkout -b feature/identity-model
+
+2.2 Entities (example, adaptable to your admission app style) 
+com.smartgrc.user.model.User.java
+package com.opengrc.user.model;
+
+import com.smartgrc.common.model.BaseEntity;
+import jakarta.persistence.*;
+import java.util.HashSet;
+import java.util.Set;
+
+@Entity
+@Table(name = "users")
+public class User extends BaseEntity {
+
+    @Column(nullable = false, unique = true, length = 100)
+    private String username;
+
+    @Column(nullable = false, unique = true, length = 150)
+    private String email;
+
+    @Column(nullable = false)
+    private String password;
+
+    @Column(nullable = false)
+    private boolean enabled = true;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "user_roles",
+            joinColumns = @JoinColumn(name = "user_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
+    private Set<Role> roles = new HashSet<>();
+
+    // getters/setters
+}
+
+Role.java
+package com.opengrc.user.model;
+
+import com.opengrc.common.model.BaseEntity;
+import jakarta.persistence.*;
+import java.util.HashSet;
+import java.util.Set;
+
+@Entity
+@Table(name = "roles")
+public class Role extends BaseEntity {
+
+    @Column(nullable = false, unique = true, length = 100)
+    private String name; // e.g. ROLE_ADMIN
+
+    @Column(length = 255)
+    private String description;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "role_permissions",
+            joinColumns = @JoinColumn(name = "role_id"),
+            inverseJoinColumns = @JoinColumn(name = "permission_id")
+    )
+    private Set<Permission> permissions = new HashSet<>();
+
+    // getters/setters
+}
+Permission.java
+package com.opengrc.user.model;
+
+import com.opengrc.common.model.BaseEntity;
+import jakarta.persistence.*;
+
+@Entity
+@Table(name = "permissions")
+public class Permission extends BaseEntity {
+
+    @Column(nullable = false, unique = true, length = 100)
+    private String code; // e.g. RISK_VIEW, CONTROL_EDIT
+
+    @Column(length = 255)
+    private String description;
+
+    // getters/setters
+}
+
+A simple BaseEntity to reuse:
+
+package com.opengrc.common.model;
+
+import jakarta.persistence.*;
+import java.time.LocalDateTime;
+
+@MappedSuperclass
+public abstract class BaseEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    protected Long id;
+
+    @Column(name = "created_at", updatable = false)
+    protected LocalDateTime createdAt = LocalDateTime.now();
+
+    @Column(name = "updated_at")
+    protected LocalDateTime updatedAt;
+
+    @PreUpdate
+    public void preUpdate() {
+        this.updatedAt = LocalDateTime.now();
+    }
+
+    // getters/setters
+}
+
+2.3 Repositories
+
+package com.opengrc.user.repository;
+
+import com.opengrc.user.model.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByUsername(String username);
+    boolean existsByUsername(String username);
+    boolean existsByEmail(String email);
+}
+
+Similar for RoleRepository and PermissionRepository.
+2.4 Git workflow for Step 2
+git status
+git add .
+git commit -m "Add core identity entities and repositories"
+git push -u origin feature/identity-model
+
+Open PR → dev, review & merge, then:
+bash Copy code
+git checkout dev
+git pull origin dev
+
+Step 3 – Wire Spring Security (Basic, ready for JWT)
+Goal: Secure API endpoints, load users from DB, basic login endpoint you can hit from Postman.
+At this step we usually:
+1.	Implement UserDetailsService using UserRepository.
+2.	Configure SecurityFilterChain.
+3.	Create /api/auth/login endpoint returning JWT or a session token.
+Because you already have Spring Security in your admission system, I suggest:
+•	You paste your current security config + UserDetails implementation in the next message, and we’ll adapt it to this GRC identity model so everything stays consistent with your teaching material.
+We’ll then:
+•	Create feature/security-setup branch.
+•	Generate security config, login DTOs, AuthenticationController.
+•	Give you exact Postman calls to test login.
+________________________________________
+Step 4+ – Domain by Domain (Use Case Driven)
+Once Security is in place, for each Use Case / Module we’ll follow the same pattern:
+For example: UC-P1 – Programs & Standards
+1.	Create branch: feature/programs-standards.
+2.	Design JPA entities: Program, Standard, StandardRequirement, ProgramStandard.
+3.	Add repositories & service layer.
+4.	Add DTOs & mappers.
+5.	Add REST endpoints:
+o	POST /api/programs
+o	GET /api/programs
+o	POST /api/standards
+o	POST /api/standards/{id}/requirements
+6.	Add simple validation.
+7.	Write a few example Postman calls.
+8.	Commit, push, PR into dev.
+We repeat the same cycle for:
+•	Controls & Implementations.
+•	Risks & Assessments.
+•	Compliance Assessments.
+•	Audits.
+•	Incidents.
+•	Policies.
+Each time, we can go use case by use case, exactly as you requested.
+ 
+5. What You Can Do Next
+To keep everything very aligned with your current setup:
+1.	Share your existing admission system backend (especially):
+o	SecurityConfig / WebSecurityConfigurerAdapter replacement.
+o	User, Role entities and how you manage JWT/session.
+2.	Optionally share your Git branching style in that project (if different from what I proposed).
+Then, in the next reply I’ll:
+•	Adapt the identity model + security config to exactly match your existing patterns.
+•	Give you:
+o	Security config class.
+o	AuthController with /login endpoint.
+o	Postman request body examples.
+o	Git commands for that specific step/branch.
+You’ll then be able to:
+•	Run the backend.
+•	Hit /login from Postman.
+•	Get a token and test role-based access to a sample secured endpoint like /api/users/me.
+From there, we’ll start implementing UC-P1 (Programs & Standards) as the first “real” GRC module.
+
+
+
+
+
+
+

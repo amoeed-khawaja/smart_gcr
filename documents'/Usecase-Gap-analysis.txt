@@ -1,0 +1,232 @@
+UC-to-API Gap Checklist
+UC ID	Use Case	Status	Evidence (API base/controllers found)	What’s missing / gap
+UC-A1	User Authentication (Local & SSO)	✅ Implemented	/api/auth (AuthController)	Local login/JWT present; SSO login flow depends on UC-A4
+UC-A2	Manage Users & Groups	🟡 Partial	/api/admin/users (UserAdminController), /api/users (UserController)	Users + role assignment exist; Groups not found (no Group entity/controller)
+UC-A3	Manage Roles & Permissions	✅ Implemented	/api/admin/roles (RoleController), /api/admin/permissions (PermissionController)	OK
+UC-A4	Configure SSO Providers	❌ Missing	—	No OAuth2/OIDC/SAML provider config module/controllers detected
+UC-A5	View Activity Log / Audit Trail	❌ Missing	—	No ActivityLog/AuditEvent/audit trail controller/entity detected
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-P1	Create & Manage Programs	✅ Implemented	/api/programs (ProgramController)	OK
+UC-P2	Create & Manage Standards / Frameworks	✅ Implemented	/api/standards (StandardController)	OK
+UC-P3	Import Standard Templates	❌ Missing	—	No import job / CSV upload endpoints found
+UC-P4	Map Standards to Programs	❌ Missing	—	ProgramController has no standard mapping endpoints
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-C1	Maintain Control Library	✅ Implemented	/api/controls (ControlController)	OK
+UC-C2	Map Controls to Standards	✅ Implemented	/api/controls/{id}/mappings (ControlController) + compliance mapping controllers	OK
+UC-C3	Manage Implementations (Actual Measures)	🟡 Partial	/api/controls/{id}/implementations GET (ControlController)	Only read exists; no create/update/delete implementation endpoints found
+UC-C4	Review & Approve Controls / Implementations	❌ Missing	—	No generic approval workflow for controls/implementations found
+
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-M1	Create Compliance Assessment	✅ Implemented	/api/assessments (AssessmentController), /api/assessments/controls (ControlAssessmentController)	OK
+UC-M2	Record Compliance Status	✅ Implemented	Assessment controllers	OK
+UC-M3	Attach Evidence	🟡 Partial	Evidence exists in audit/policy modules	Compliance evidence not clearly modeled as a reusable Evidence module for assessments
+UC-M4	Manage Exceptions	❌ Missing	—	No Exception entity/controller detected
+UC-M5	Generate Compliance Reports	🟡 Partial	Risk/dashboard reporting exists	No dedicated compliance report/export endpoints found
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-R1	Configure Risk Methodology	🟡 Partial	/api/risks & related controllers	CRUD/treatment exist; methodology config (scales/matrix/appetite) endpoints not explicit
+UC-R2	Maintain Risk Register	✅ Implemented	/api/risks (RiskController)	OK
+UC-R3	Rate Inherent Risk	✅ Implemented	RiskController (fields & update flows)	OK
+UC-R4	Link Implementations (Mitigations) to Risk	🟡 Partial	Risk ↔ Controls appear; implementation linking unclear	No explicit risk↔implementation mitigation endpoints detected
+UC-R5	Rate Residual Risk	✅ Implemented	RiskController	OK
+UC-R6	Risk Treatment & Approval	✅ Implemented	RiskTreatmentController, RiskTreatmentPlanController, RiskApprovalController	OK
+UC-R7	Risk Review & Heatmap	✅ Implemented	RiskReviewController, RiskReportController, DashboardController	OK
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-U1	Define Internal Controls & Audit Plans	🟡 Partial	/api/audits (AuditController)	Audit planning exists; “internal control plan” as separate model unclear
+UC-U2	Plan Audit Engagements	✅ Implemented	AuditController	OK
+UC-U3	Execute Audit & Record Findings	✅ Implemented	AuditController	OK
+UC-U4	Track Corrective Actions / Remediation	🟡 Partial	AuditController likely supports some actions	If actions are not separate entities/endpoints → needs completion
+UC-U5	Audit Report Generation	🟡 Partial	AuditController	If export/report endpoints are not present → needs completion
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-I1	Log Incident	✅ Implemented	/api/incidents (IncidentController)	OK
+UC-I2	Incident Workflow & Status	✅ Implemented	IncidentController	OK
+UC-I3	Root Cause & Lessons Learned	🟡 Partial	IncidentController	RCA/lessons may be fields; no dedicated RCA workflow endpoints found
+UC-I4	Exceptions Lifecycle	❌ Missing	—	Depends on Exceptions module (UC-M4), which is missing
+
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-Y1	Create & Maintain Policies	✅ Implemented	/api/policies + categories	OK
+UC-Y2	Versioning & Change History	✅ Implemented	/api/policies/{policyId}/versions	OK
+UC-Y3	Policy Review & Approval Workflow	✅ Implemented	/api/policies/{policyId}/workflow	OK
+UC-Y4	Publish Policies to End Users	🟡 Partial	workflow/version controllers	Publish exists; audience targeting + distribution rules not explicit
+UC-Y5	Policy Acknowledgement / Awareness	❌ Missing	—	No Policy Acknowledgement entity/controller detected
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-S1	Maintain Asset Register	❌ Missing	—	No asset module/controller detected
+UC-S2	Data Flows / Business Processes	❌ Missing	—	No dataflow module/controller detected
+UC-S3	Link Assets to Risks/Controls/Policies	❌ Missing	—	Depends on Assets module
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-J1	Create GRC Projects	❌ Missing	—	No project module/controller detected
+UC-J2	Manage Tasks & Milestones	❌ Missing	—	No task/milestone module detected
+UC-J3	Link Projects to Improvements	❌ Missing	—	Depends on Project module
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-D1	Role-Based Dashboards	✅ Implemented	/api/dashboard (DashboardController)	OK
+UC-D2	Graphical Reports & Widgets	🟡 Partial	Dashboard + RiskReport controllers	Widget configuration model may be missing
+UC-D3	Filters & Views	✅ Implemented	DashboardController	OK
+UC-D4	Export Data (CSV/PDF/Excel)	❌ Missing	—	No export endpoints detected
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-X1	CSV Imports	❌ Missing	—	No CSV import controllers/jobs detected
+UC-X2	REST APIs for External Integrations	🟡 Partial	Internal APIs exist	No integration config/jobs/webhooks found
+UC-X3	Notifications via Email/Webhook	❌ Missing	—	No notifications module detected
+
+UC ID	Use Case	Status	Evidence	What’s missing / gap
+UC-Z1	Global Configuration	❌ Missing	—	No SystemSettings module/controller detected
+UC-Z2	Backups & Upgrades	❌ Missing	—	No admin ops endpoints detected
+UC-Z3	Activity Log & Audit Configuration	❌ Missing	—	Depends on Activity Log module (missing)
+
+
+
+1.	UC-A5 Activity Log / Audit Trail (Missing) Entities AuditEvent
+id, timestamp, actorUserId, actorUsername, action, module, objectType, objectId, objectDisplay, outcome(SUCCESS/FAIL), ip, userAgent, correlationId, detailsJson
+Endpoints GET /api/audit/events Query: module, action, objectType, objectId, actorUserId, from, to, q, page, size, sort
+200 → paged list
+GET /api/audit/events/{id} 200 → event details
+GET /api/audit/events/object/{objectType}/{objectId} 200 → timeline for a specific object
+POST /api/audit/events (optional; internal use) for system-generated events (jobs/webhooks)
+201
+DTOs AuditEventResponse
+AuditEventPageResponse
+AuditEventCreateRequest (optional)
+Security ROLE_SUPER_ADMIN, ROLE_ADMIN full
+ROLE_AUDITOR read-only
+others only if explicitly granted
+Implementation note (recommended) Use Spring AOP or an application service wrapper to log:
+create/update/delete
+approvals
+login success/failure
+exports
+imports
+2.	UC-M4 Exceptions (Missing) + UC-I4 dependency Entities ExceptionRequest
+id, title, description, type(COMPLIANCE|POLICY|RISK|INCIDENT), status(DRAFT|PENDING|APPROVED|REJECTED|EXPIRED|REVOKED)
+ownerId, approverId, validFrom, validTo, justification, compensatingControls, riskImpact
+Link fields (nullable): assessmentItemId, riskId, policyId, incidentId, controlId
+ExceptionDecision
+id, exceptionId, decision(APPROVE|REJECT), decidedBy, decidedAt, comments
+Endpoints POST /api/exceptions 201 create draft
+GET /api/exceptions Query: type, status, ownerId, from, to, q, page, size
+200
+GET /api/exceptions/{id} 200
+PUT /api/exceptions/{id} update draft / returned
+200
+POST /api/exceptions/{id}/submit 200 (status → PENDING)
+POST /api/exceptions/{id}/approve Body: { comments }
+200 (status → APPROVED)
+POST /api/exceptions/{id}/reject Body: { comments }
+200 (status → REJECTED)
+POST /api/exceptions/{id}/extend Body: { validTo, justification }
+200 (creates decision trail)
+POST /api/exceptions/{id}/revoke Body: { reason }
+200
+DTOs ExceptionCreateRequest
+ExceptionUpdateRequest
+ExceptionResponse
+ExceptionDecisionRequest
+ExceptionExtendRequest
+Security Create/edit: ROLE_COMPLIANCE_OFFICER, ROLE_RISK_MANAGER, ROLE_ADMIN
+Approve: ROLE_ADMIN / ROLE_SUPER_ADMIN (or configurable approver role)
+Read: owners + auditors
+3.	UC-P4 Program ↔ Standard Mapping (Missing) Entity ProgramStandard
+id, programId, standardId, active, mappedAt
+Endpoints POST /api/programs/{programId}/standards/{standardId} 201 link
+GET /api/programs/{programId}/standards 200 list mapped standards
+DELETE /api/programs/{programId}/standards/{standardId} 204 unlink (or soft-disable)
+GET /api/standards/{standardId}/programs 200 reverse lookup (optional)
+DTOs ProgramStandardResponse
+4.	UC-C3 Implementations CRUD (Partial) You currently have GET. Add full CRUD:
+Endpoints POST /api/controls/{controlId}/implementations Body: { name, description, status, ownerId, evidenceLinks[] }
+201
+PUT /api/controls/{controlId}/implementations/{implId} 200
+GET /api/controls/{controlId}/implementations/{implId} 200
+DELETE /api/controls/{controlId}/implementations/{implId} 204 (soft delete recommended)
+DTOs ImplementationCreateRequest
+ImplementationUpdateRequest
+ImplementationResponse
+5.	UC-R4 Risk ↔ Implementation Mitigations (Partial) Entity RiskMitigation
+id, riskId, implementationId, effectiveness(0-100), notes, active
+Endpoints POST /api/risks/{riskId}/mitigations Body: { implementationId, effectiveness, notes }
+201
+GET /api/risks/{riskId}/mitigations 200
+PUT /api/risks/{riskId}/mitigations/{mitigationId} 200
+DELETE /api/risks/{riskId}/mitigations/{mitigationId} 204
+6.	UC-M5 Compliance Reports + UC-D4 Export (Missing/Partial) Strategy Implement a unified export/report service and reuse it across modules.
+Endpoints POST /api/reports/compliance Body: { programId, standardId, assessmentId?, from?, to?, format: PDF|XLSX|CSV }
+202 returns { reportId, status }
+GET /api/reports/{reportId} 200 status + metadata
+GET /api/reports/{reportId}/download 200 file stream
+POST /api/reports/risks (if not already) POST /api/reports/audits (if not already) Entities ReportJob
+id, type, requestedBy, requestedAt, status, paramsJson, filePath, error
+7.	UC-Y5 Policy Acknowledgement (Missing) Entity PolicyAcknowledgement
+id, policyVersionId, userId, acknowledgedAt, method(PORTAL|EMAIL_LINK)
+Endpoints POST /api/policies/versions/{versionId}/acknowledge 201
+GET /api/policies/versions/{versionId}/acknowledgements Query: page,size
+200 (admin/auditor)
+GET /api/policies/acknowledgements/me 200 user’s acknowledgements
+POST /api/policies/versions/{versionId}/remind send reminders (depends on notifications module)
+202
+8.	UC-S1–UC-S3 Assets & Data Flows (Missing) Assets Asset
+id, name, type(APP|DB|SERVER|PROCESS), ownerId, classification, status, description
+Endpoints:
+POST /api/assets
+GET /api/assets
+GET /api/assets/{id}
+PUT /api/assets/{id}
+DELETE /api/assets/{id}
+Data Flows DataFlow
+id, name, purpose, legalBasis, sourceAssetId, destinationAssetId, dataType, retention
+Endpoints:
+POST /api/dataflows
+GET /api/dataflows
+GET /api/dataflows/{id}
+PUT /api/dataflows/{id}
+DELETE /api/dataflows/{id}
+Linking (UC-S3) Either generic linking table or explicit endpoints:
+POST /api/risks/{riskId}/assets/{assetId}
+POST /api/controls/{controlId}/assets/{assetId}
+POST /api/policies/{policyId}/assets/{assetId}
+9.	UC-J1–UC-J3 Projects & Improvements (Missing) Entities Project
+id, name, description, ownerId, status, startDate, dueDate
+ProjectTask
+id, projectId, title, assigneeId, status, dueDate
+ProjectLink
+link to riskId, auditFindingId, controlId, exceptionId
+Endpoints POST /api/projects
+GET /api/projects
+GET /api/projects/{id}
+PUT /api/projects/{id}
+DELETE /api/projects/{id}
+Tasks:
+POST /api/projects/{id}/tasks
+GET /api/projects/{id}/tasks
+PUT /api/projects/{id}/tasks/{taskId}
+DELETE /api/projects/{id}/tasks/{taskId}
+Links:
+POST /api/projects/{id}/links
+GET /api/projects/{id}/links
+10.	UC-X1 Imports + UC-X3 Notifications + UC-Z1 Settings (Missing) Imports (CSV) ImportJob
+id, type(STANDARDS|CONTROLS|ASSETS...), status, requestedBy, requestedAt, resultJson, errorFilePath
+Endpoints:
+POST /api/imports/{type} (multipart file)
+GET /api/imports
+GET /api/imports/{id}
+GET /api/imports/{id}/errors (download)
+Notifications Notification
+id, channel(EMAIL|WEBHOOK), template, recipient, payloadJson, status
+Endpoints:
+POST /api/notifications/test
+GET /api/notifications
+POST /api/webhooks (configure)
+GET /api/webhooks
+System Settings SystemSetting
+key, value, description, updatedBy, updatedAt
+Endpoints:
+GET /api/admin/settings
+PUT /api/admin/settings/{key}
+GET /api/admin/settings/audit (retention, log config)
+

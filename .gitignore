@@ -1,0 +1,30 @@
+# Root level .gitignore
+
+# Environment variables and secrets
+.env
+.env.local
+*.env
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log
+logs/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Policy documents storage (user-specific path)
+policy-docs/
+

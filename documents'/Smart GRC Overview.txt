@@ -1,0 +1,60 @@
+Smart GRC Overview 
+1. Introduction
+Governance, Risk, and Compliance (GRC) has become a critical discipline for modern organizations operating in increasingly complex regulatory, technological, and business environments. Organizations are required not only to comply with multiple regulatory frameworks and standards, but also to manage enterprise risks proactively while ensuring transparency, accountability, and effective decision-making across all levels of management.
+A GRC software system provides an integrated platform to centralize policies, assess and monitor risks, manage controls, ensure regulatory compliance, and support audits in a structured and traceable manner. Such systems enable organizations to move away from fragmented spreadsheets and manual processes toward a unified, automated, and auditable governance framework.
+This project, SmartGRC, is designed as a comprehensive Governance, Risk, and Compliance Management System, inspired by industry-recognized platforms such as Eramba, while being tailored to meet institutional, enterprise, and academic use cases. The system aims to support organizations in defining governance structures, identifying and mitigating risks, enforcing compliance requirements, and maintaining continuous oversight through dashboards, reports, and audit trails.
+SmartGRC emphasizes modularity, scalability, and role-based access, enabling organizations to implement GRC practices incrementally and adapt them to evolving regulatory and operational needs.
+________________________________________
+2. Scope Statement
+The scope of the SmartGRC System covers the end-to-end lifecycle of Governance, Risk, and Compliance activities within an organization. The system is intended to support administrators, compliance officers, risk managers, auditors, and operational staff through a secure, centralized, and role-driven platform.
+In-Scope Features
+The system includes, but is not limited to, the following functional areas:
+2.1 Governance Management
+•	Definition and management of organizational structures, roles, and responsibilities
+•	Policy creation, categorization, versioning, and approval workflows
+•	Mapping of policies to controls, risks, and compliance requirements
+•	Ownership and accountability tracking for governance artifacts
+2.2 Risk Management
+•	Identification and classification of organizational risks
+•	Risk assessment using likelihood and impact scoring models
+•	Risk treatment planning (mitigate, transfer, accept, avoid)
+•	Continuous risk monitoring and status tracking
+•	Risk-to-control and risk-to-policy mapping
+2.3 Compliance Management
+•	Management of regulatory frameworks, standards, and internal requirements
+•	Compliance obligation mapping to policies and controls
+•	Compliance assessment and gap analysis
+•	Evidence management and compliance reporting
+2.4 Control Management
+•	Definition and documentation of internal controls
+•	Control effectiveness assessment and testing
+•	Control ownership and review cycles
+•	Mapping controls to risks and compliance requirements
+2.5 Audit & Assessment Support
+•	Internal audit planning and execution
+•	Audit findings and observation tracking
+•	Corrective action and remediation management
+•	Historical audit trails and evidence retention
+2.6 User, Role, and Security Management
+•	Role-based access control (e.g., Super Admin, Admin, Staff)
+•	Secure authentication and authorization mechanisms
+•	User lifecycle management (create, enable/disable, update)
+•	Activity logging and traceability
+2.7 Reporting & Dashboards
+•	Risk, compliance, and governance dashboards
+•	Exportable reports (PDF / Excel)
+•	Management-level summaries and detailed operational reports
+________________________________________
+Out-of-Scope Items
+The following are explicitly excluded from the current scope:
+•	Real-time integration with external regulatory bodies
+•	Automated legal interpretation of laws and regulations
+•	Industry-specific compliance automation beyond configurable templates
+•	External third-party risk assessment without manual input
+________________________________________
+Scope Alignment
+While SmartGRC draws conceptual inspiration from established platforms such as Eramba, it is designed as an independent, customizable, and extensible solution, suitable for:
+•	Academic demonstrations and teaching
+•	Medium-to-large enterprises
+•	Institutional governance and compliance environments
+

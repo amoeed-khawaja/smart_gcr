@@ -1,0 +1,900 @@
+Consolidated Use Case Diagram specification
+Actors (system-wide)
+Use these actors exactly (they map to Spring Security roles later): System Administrator, GRC Administrator, Compliance Officer, Risk Manager, Control Owner/Implementation Owner, Policy Owner, Auditor (Internal/External), Incident Manager, Project/Improvement Owner, Business Unit/Process Owner, End User/Staff, API Client/Integration. 
+
+Use case groups (modules)
+Use these high-level modules as packages in the diagram: Access & Identity, Programs & Standards, Control & Implementation, Compliance, Risk, Audit & Internal Controls, Incident & Exception, Policy, Asset & Data Flow, Project & Improvement, Dashboards & Reporting, Integration/Imports/APIs, System Administration & Logging. 
+
+“Include/Extend” candidates (to keep the diagram clean)
+These are diagram-level relationships (we will confirm/refine during full-dress use cases):
+•	UC-M2 Record Compliance Status includes UC-M3 Attach Evidence (evidence is typically part of recording status). 
+
+•	UC-M4 Manage Exceptions is used by multiple modules; model it as:
+o	Compliance module extends/includes “Manage Exceptions”
+o	Incident module “Exceptions Lifecycle” (same lifecycle concept) 
+
+•	UC-R6 Risk Treatment & Approval may include linking to Projects (UC-J1/UC-J2) and/or Exceptions (UC-M4) (explicitly stated in scope). 
+
+•	UC-A5 View Activity Log / Audit Trail is cross-cutting: treat it as a system-wide use case used by Admin/Auditor.
+ 
+
+Use Cases 
+
+Module 1 — Access & Identity Management
+UC-A1 — User Authentication (Local & SSO)
+Goal: Log into the system using username/password or SSO (SAML/OIDC).
+
+Primary Actor: End User
+
+Secondary Actors: System Admin
+
+Preconditions: User account exists and is enabled; SSO provider configured (if used).
+
+Trigger: User opens login page.
+
+Main Flow
+1.	User enters username/password OR clicks “Login with SSO”.
+2.	System validates credentials (local) or redirects to IdP (SSO).
+3.	System receives authentication result (success/fail).
+4.	On success, system creates session/token and loads user roles/permissions.
+5.	System redirects user to role-based dashboard (UC-D1).
+Alternate Flows
+A1. Invalid credentials → show error, allow retry; rate limit/lockout per policy.
+A2. SSO failure/IdP unavailable → show fallback option (if allowed).
+A3. User disabled → deny login with message and log event.
+Postconditions: User authenticated; audit log entry recorded.
+
+Business Rules: Enforce password policy; MFA if configured; lockout rules configurable.
+
+Key Data: User, Role, Permission, AuthToken/JWT, LoginAuditLog.
+
+
+
+
+
+
+UC-A2 — Manage Users & Groups
+Goal: Create/edit/disable users; assign to groups and roles; reset passwords.
+
+Primary Actor: System Admin
+
+Secondary Actors: Auditor (read access), GRC Admin
+
+Preconditions: Admin is authenticated and authorized.
+
+Trigger: Admin opens “Users”.
+
+Main Flow
+1.	Admin creates or selects a user.
+2.	Admin sets identity fields (name, email, username), status (enabled/disabled).
+3.	Admin assigns roles and groups; sets password behavior (temp/reset/email).
+4.	System validates uniqueness and saves.
+5.	System logs “User created/updated/disabled” in audit trail.
+
+Alternate Flows
+
+A1. Duplicate username/email → block save and highlight fields.
+A2. User has open ownership items → warn; allow reassignment workflow.
+
+Postconditions: User and mappings updated; audit trail exists.
+
+Business Rules: Disabling must not delete historical ownership; onboarding emails configurable.
+
+Key Data: User, Group, UserRole, UserGroup, AuditTrail.
+(Your doc includes concrete “initial password behavior” and key business rules.)
+
+UC-A3 — Manage Roles & Permissions
+Goal: Configure role-based access by module/features and data-level rules.
+
+Primary Actor: System Admin
+
+Secondary Actors: GRC Admin
+
+Preconditions: Admin authenticated and authorized.
+
+Trigger: Admin opens “Roles & Permissions”.
+
+Main Flow
+1.	Admin creates/edits roles (e.g., RiskManager, ComplianceOfficer, Auditor).
+2.	Admin assigns permissions (view/edit/delete per module).
+3.	Admin configures data-scope rules (assigned items only, BU restrictions).
+4.	System saves and logs changes.
+
+Alternate Flows
+
+A1. Attempt to remove last SUPER_ADMIN → block.
+
+Postconditions: Role model updated; authorization reflects changes.
+
+Business Rules: Only SUPER_ADMIN can grant/revoke SUPER_ADMIN; permissions should be configurable (not hard-coded).
+Key Data: Role, Permission, RolePermission, DataScopeRule.
+
+UC-A4 — Configure SSO Providers
+Goal: Setup Azure AD/Okta/Google etc. for SAML/OIDC sign-in.
+
+Primary Actor: System Admin
+
+Secondary Actors: Security Admin/IT
+
+Preconditions: System Admin authorized; IdP tenant exists.
+
+Trigger: Admin opens “SSO Settings”.
+
+Main Flow
+1.	Admin selects provider type (SAML/OIDC).
+2.	Admin enters metadata (issuer, clientId/secret, endpoints, certificates).
+3.	Admin maps claims to user fields/roles (email, groups).
+4.	Admin tests connection and enables provider.
+
+Alternate Flows: Invalid metadata/cert → fail validation, keep disabled.
+
+Postconditions: Provider saved; SSO login available.
+
+Business Rules: Allow enabling/disabling; keep audit log of configuration changes.
+
+Key Data: SSOProviderConfig, ClaimMapping, AuditTrail.
+UC-A5 — View Activity Log / Audit Trail
+Goal: View who changed what, when, for each object (risk/control/incident/etc.).
+Primary Actor: System Admin
+Secondary Actors: Auditor, GRC Admin
+Preconditions: Logging enabled; user authorized.
+Trigger: Actor opens “Audit Trail”.
+Main Flow
+1.	Actor filters by module/object/user/date.
+2.	System shows event list and details (before/after values where applicable).
+3.	Actor exports (if permitted).
+Alternate Flows: No results → show empty state.
+Postconditions: None.
+Business Rules: Audit trail immutable; retention per policy.
+Key Data: AuditEvent, AuditEventDetail, Actor, EntityRef.
+________________________________________
+
+
+
+
+
+
+
+Module 2 — Programs & Standards Management
+UC-P1 — Create and Maintain GRC Programs & Standards
+Goal: Structure GRC into Programs and attach Standards/Frameworks; manage requirements.
+Primary Actor: GRC Administrator / Compliance Officer
+Secondary Actors: Risk Manager (consumes mappings later)
+Preconditions: User has GRC_ADMIN or COMPLIANCE_OFFICER.
+Trigger: User opens “Programs & Standards”.
+Main Flow
+1.	Create Program (name, description, owner, scope, dates, maturity, status).
+2.	Add Standard to Program (select existing or create new standard).
+3.	For each Standard, import requirements template or add requirements manually.
+4.	Maintain requirements (code like A.5.1, title, description, category).
+5.	Save; system validates and logs events.
+
+Alternate Flows
+
+A1. Import requirements from CSV/template.
+A2. Deactivate Standard (keep history; stop for new assessments).
+Postconditions: Programs linked to Standards; requirements available for control mapping.
+
+Business Rules: Requirement IDs unique within a Standard; deactivating Program must not delete linked history.
+
+Key Data: Program, Standard, StandardRequirement, ProgramStandard.
+
+
+
+
+UC-P2 — Create & Manage Standards / Frameworks
+Goal: Create standards (ISO27001/SOC2/PCI/internal) and define clauses/requirements.
+Primary Actor: Compliance Officer
+Secondary Actors: GRC Admin
+Preconditions: Program exists (optional).
+Trigger: User clicks “New Standard”.
+Main Flow: Create standard metadata → add/edit requirement items → publish/activate.
+Alternate Flows: Standard deactivated/archived with history preserved.
+Postconditions: Standard available for mapping and assessments.
+Business Rules: Versioning supported; unique requirement codes per standard.
+Key Data: Standard, StandardRequirement, StandardVersion (if enabled).
+
+UC-P3 — Import Standard Templates
+Goal: Import standards/controls from templates/CSV/built-in library.
+Primary Actor: Compliance Officer
+Secondary Actors: GRC Admin
+Preconditions: Template source available.
+Trigger: User selects “Import”.
+Main Flow: Upload/select template → map fields → validate → create Standard + Requirements (+ optional Controls).
+Alternate Flows: Validation errors → show row-level issues, allow reupload.
+Postconditions: Imported items usable across modules.
+Business Rules: Prevent duplicate codes; allow “dry run” import.
+Key Data: ImportJob, ImportRow, Standard, Requirement, Control.
+UC-P4 — Map Standards to Programs
+Goal: Attach multiple standards to a program and cross-map common controls.
+Primary Actor: Compliance Officer
+Secondary Actors: GRC Admin
+Preconditions: Program and Standards exist.
+Trigger: User opens Program → “Add Standards”.
+Main Flow: Select standards → link → optionally identify overlapping requirements/controls for reuse.
+Alternate Flows: Remove mapping (preserve history).
+Postconditions: Program has multi-standard scope.
+Business Rules: Standard may belong to multiple programs.
+Key Data: ProgramStandard, CrossMapping.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+
+
+
+Module 3 — Control & Implementation Management
+UC-C1 — Manage Control Library and Map to Standards
+Goal: Maintain reusable controls and map to standard requirements.
+Primary Actor: Compliance Officer / GRC Administrator
+Secondary Actors: Control Owner
+Preconditions: Programs + Standards/Requirements exist.
+Trigger: User opens “Controls Library”.
+Main Flow
+1.	Create Control (code, title, description, type, category, enforcement, owner, frequency).
+2.	Save; system validates and logs creation.
+3.	Map control to program/standard requirements via “Mappings” tab.
+4.	Maintain control lifecycle (Draft → Active → Deprecated).
+Alternate Flows
+A1. Duplicate mapping → prevent duplicates.
+A2. Deprecated control cannot be newly mapped (history remains).
+Postconditions: Control library exists and supports compliance/risk/audit.
+Business Rules: Active controls should not be “orphan” (rule optional but recommended).
+Key Data: Control, ControlStandardMapping.
+
+UC-C2 — Define Control Implementations (Actual Measures)
+Goal: Document how a control is implemented (systems/config/procedures).
+Primary Actor: Control Owner / Implementation Owner
+Secondary Actors: Compliance Officer, Risk Manager
+Preconditions: Control exists (Draft/Active).
+Trigger: User opens Control → “Implementations”.
+Main Flow
+1.	Create Implementation (name, description, related assets/systems, owner, status, evidence links).
+2.	Save; system links implementation to control and logs event.
+3.	Implementation becomes selectable for compliance evidence and risk mitigations.
+
+Alternate Flows: Asset doesn’t exist → quick-create asset (if permitted).
+Postconditions: Control has implementations available for other modules.
+Business Rules: Implementation status affects risk/compliance calculations (planned ≠ fully effective).
+Key Data: Implementation, AssetLink.
+UC-C3 — Manage Implementations (Actual Measures)
+Goal: Maintain implementations (update status, evidence, linked assets).
+Primary Actor: Implementation Owner
+Secondary Actors: Control Owner
+Preconditions: Implementation exists.
+Trigger: Owner edits implementation.
+Main Flow: Update fields → attach evidence → change status (Planned/In Progress/In Place/Retired) → save with audit log.
+Alternate Flows: Retire implementation → keep historical linkage for audits.
+Postconditions: Current implementation posture visible.
+Business Rules: Evidence requirements configurable.
+Key Data: Implementation, Evidence, AuditTrail.
+UC-C4 — Review & Approve Controls / Implementations
+Goal: Route changes for approval; log decisions.
+Primary Actor: Compliance Officer
+Secondary Actors: Control Owner, Approver (Management if configured)
+Preconditions: Workflow enabled; item in “Proposed/Changed” state.
+Trigger: User submits for approval.
+Main Flow: Submit → approver reviews → approve/reject/request changes → system logs decision and updates status.
+Alternate Flows: Approver delegation; escalation on overdue approvals.
+Postconditions: Approved controls/implementations become active.
+Business Rules: Separation-of-duties optional; approval required for “Mandatory” controls.
+Key Data: ApprovalRequest, ApprovalDecision, ControlVersion/ImplementationVersion.
+________________________________________
+Module 4 — Risk Management
+UC-R1 — Manage Risk Lifecycle (Create, Evaluate, Treat, Review)
+Goal: Maintain risk register and manage risks end-to-end.
+Primary Actor: Risk Manager
+Secondary Actors: Business Owner/Process Owner, GRC Admin
+Preconditions: Risk methodology configured; controls/implementations may exist.
+Trigger: Risk Manager opens “Risk Register”.
+Main Flow
+1.	Create Risk (title, scenario/cause/consequence, category, owners, related assets, optional related standards/controls).
+2.	Inherent assessment: select likelihood + impact → system computes inherent score and places on heatmap.
+3.	Link mitigations: select controls/implementations as mitigations.
+4.	Residual assessment: re-evaluate likelihood/impact → compute residual score; compare to appetite.
+5.	Choose treatment (Accept/Mitigate/Transfer/Avoid); create linked projects/tasks if “Further Mitigate”.
+6.	Review & monitoring: set next review date; reminders; record review history updates.
+
+Alternate Flows
+
+A1. Business owner conflicts → escalate to management.
+A2. No mitigations exist → residual may equal inherent; require justification.
+
+Postconditions: Risk has inherent/residual ratings, treatment decision, review history.
+Business Rules: High residual above appetite cannot be “Accepted” without explicit approval + justification; review frequency depends on rating.
+Key Data: Risk, RiskAssessment, RiskMitigation, RiskReviewHistory.
+UC-R2 — Maintain Risk Register (Create/Update Risk)
+Goal: CRUD risk items with ownership and linkage.
+Primary Actor: Risk Manager
+Secondary Actors: Business Owner
+Preconditions: Risk module enabled.
+Trigger: Create/edit risk.
+Main Flow: Create/update details → link assets/controls/standards → save.
+Alternate Flows: Close risk with rationale; archive with history.
+Postconditions: Risk register up to date.
+Business Rules: Mandatory ownership (Risk Owner required).
+Key Data: Risk, RiskLink.
+UC-R3 — Rate Inherent Risk
+Goal: Record inherent likelihood/impact and compute score.
+Primary Actor: Risk Manager
+Secondary Actors: Business Owner
+Preconditions: Risk exists; scales configured.
+Trigger: Risk Manager opens risk → “Assessment”.
+Main Flow: Select L/I → system calculates score and heatmap position → save with audit record.
+Alternate Flows: Methodology updated → retain old assessments, recalc optional.
+Postconditions: Inherent assessment stored.
+Business Rules: Scales and matrix centrally configurable.
+Key Data: RiskAssessment(INHERENT), RiskMatrixConfig.
+UC-R4 — Link Implementations (Mitigations) to Risk
+Goal: Associate mitigations that reduce likelihood/impact.
+Primary Actor: Risk Manager
+Secondary Actors: Implementation Owner
+Preconditions: Implementations exist.
+Trigger: Risk Manager opens “Mitigations”.
+Main Flow: Search/select implementations → link with notes/effectiveness → save.
+Alternate Flows: Implementation retired → keep linkage as historical, prompt replacement.
+Postconditions: Mitigation list available for residual risk.
+Business Rules: Planned mitigation reduces effectiveness only partially (configurable).
+Key Data: RiskMitigation.
+UC-R5 — Rate Residual Risk
+Goal: Re-evaluate risk after mitigations.
+Primary Actor: Risk Manager
+Secondary Actors: Business Owner
+Preconditions: Inherent assessment exists; mitigations linked.
+Trigger: Risk Manager selects “Residual Assessment”.
+Main Flow: Select residual L/I → compute residual score → compare to appetite thresholds → save.
+Alternate Flows: If above appetite → force treatment decision workflow.
+Postconditions: Residual stored; drives dashboards.
+Business Rules: Approval required for accept above appetite.
+Key Data: RiskAssessment(RESIDUAL), RiskAppetiteRule.
+UC-R6 — Risk Treatment & Approval
+Goal: Decide accept/mitigate/transfer/avoid and approve where needed.
+Primary Actor: Risk Manager
+Secondary Actors: Business Owner, Management Approver
+Preconditions: Residual assessment exists.
+Trigger: Risk Manager opens “Treatment”.
+Main Flow: Select option → if mitigate create projects/actions → submit for approval if required → system logs decision.
+Alternate Flows: Reject treatment → send back for revision.
+Postconditions: Risk treatment documented; actions tracked.
+Business Rules: Above appetite requires explicit approval.
+Key Data: RiskTreatmentDecision, ApprovalRequest, ProjectLink.
+UC-R7 — Risk Review & Heatmap
+Goal: Periodic review and heatmap visualization (likelihood vs impact).
+Primary Actor: Risk Manager
+Secondary Actors: Executives
+Preconditions: Risks exist with ratings.
+Trigger: Scheduled review or user opens heatmap.
+Main Flow: System renders heatmap → user filters by program/BU/date → drill down to risks → record review notes.
+Alternate Flows: No rated risks → show empty heatmap.
+Postconditions: Review recorded.
+Business Rules: Review reminders based on rating.
+Key Data: HeatmapViewConfig, RiskReviewHistory.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+
+
+
+Module 5 — Compliance Management
+UC-M1 — Run Compliance Assessment for a Program & Standard
+Goal: Evaluate compliance vs a Standard; record evidence/exceptions; generate report.
+Primary Actor: Compliance Officer
+Secondary Actors: Control Owner, Auditor
+Preconditions: Program + Standard + Requirements exist; mappings recommended.
+Trigger: Compliance Officer opens “Assessments” → “New Assessment”.
+Main Flow
+1.	Create assessment (program, standard, name, due date).
+2.	System creates assessment items per requirement (or mapped control).
+3.	For each item, set status (Compliant/Partially/Non-Compliant/Not Applicable).
+4.	For Non/Partial, require justification + remediation plan or exception request; attach evidence.
+5.	Finalize assessment as “Completed”; system computes compliance percentage and generates summary for export.
+
+Alternate Flows
+A1. Mark “Not Applicable” → require justification and optional approval.
+A2. Reopen assessment (authorized roles).
+
+Postconditions: Results stored and traceable; exceptions tracked with expiry dates.
+Business Rules: Cannot complete if mandatory items unassessed; for Non-Compliant, require Exception or Action Plan; evidence may be mandatory by config.
+Key Data: Assessment, AssessmentItem, Exception.
+UC-M2 — Record Compliance Status per Control/Requirement
+Goal: Capture compliance status per assessment row with rationale.
+Primary Actor: Compliance Officer
+Secondary Actors: Control Owner
+Preconditions: Assessment exists.
+Trigger: User edits assessment row.
+Main Flow: Select status → enter rationale → link implementations/assets → save progress.
+Alternate Flows: Bulk update by category/BU.
+Postconditions: Item status recorded.
+Business Rules: Non/Partial requires justification.
+Key Data: AssessmentItem, StatusHistory.
+UC-M3 — Attach Evidence
+Goal: Upload docs/screenshots or link URLs/logs as evidence for control/requirement.
+Primary Actor: Control Owner / Compliance Officer
+Secondary Actors: Auditor (read)
+Preconditions: Target requirement/control exists.
+Trigger: User clicks “Add Evidence”.
+Main Flow: Upload/link → tag → associate to item → save.
+Alternate Flows: Evidence validation (file size/type); link unreachable → warn but allow save.
+Postconditions: Evidence stored and traceable.
+Business Rules: Evidence mandatory per configuration for certain statuses.
+Key Data: Evidence, EvidenceTag, EvidenceLink.
+UC-M4 — Manage Exceptions (Compliance/Policy/Risk)
+Goal: Log exceptions with justification, owner, expiry; route for approval; track lifecycle.
+Primary Actor: Compliance Officer
+Secondary Actors: Business Owner, Approver/Management
+Preconditions: Assessment item exists (often Non-Compliant).
+Trigger: User clicks “Create Exception”.
+Main Flow: Create exception (description, impact, compensating controls, owner, valid dates) → submit → approve/reject → link back to item.
+Alternate Flows: Extend/renew exception; revoke early.
+Postconditions: Approved exception recorded and monitored for expiry.
+Business Rules: Expired exceptions trigger alerts; approval required.
+Key Data: Exception, ExceptionApproval, ExpiryAlert.
+UC-M5 — Generate Compliance Reports
+Goal: Produce gap analysis and compliance posture reports by program/standard.
+Primary Actor: Compliance Officer
+Secondary Actors: Auditor
+Preconditions: Assessment data exists.
+Trigger: User clicks “Generate Report/Export”.
+Main Flow: Select scope + filters → system aggregates stats (compliant/non-compliant, exceptions) → export PDF/Excel.
+Alternate Flows: No data → show “no report generated”.
+Postconditions: Report artifact produced.
+Business Rules: Export permission role-based.
+Key Data: ReportJob, ReportArtifact.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+Module 6 — Audit & Internal Controls
+UC-U1 — Plan and Execute Internal Audit
+Goal: Plan audit, test controls, record findings, track corrective actions, generate report.
+Primary Actor: Internal Auditor
+Secondary Actors: Control Owner, Compliance Officer, Project Owner
+Preconditions: Controls exist; assessments optional.
+Trigger: Auditor opens “Audit Management” → “New Audit”.
+Main Flow
+1.	Plan audit (title, scope, objectives, team, dates; select in-scope controls).
+2.	Execute tests per control; record test performed, sample size, result, evidence.
+3.	Create findings for failures; record severity, root cause, recommendation.
+4.	Create action items; assign owners, due dates; link to improvement projects.
+5.	Close audit; lock results; generate audit report summary.
+
+Alternate Flows: Scope change with justification; reopen audit if needed.
+Postconditions: Completed audit engagement with test history and remediation tracking.
+Business Rules: Independence (auditor ≠ control owner) for sensitive areas; high severity requires management review/sign-off.
+Key Data: Audit, AuditControl, AuditTest, Finding, ActionItem.
+UC-U2 — Plan Audit Engagements
+Goal: Create audit engagements with defined scope (program/standard/controls/units).
+Primary Actor: Internal Auditor
+Secondary Actors: Compliance Officer
+Preconditions: Audit module enabled.
+Trigger: Auditor creates engagement.
+Main Flow: Define engagement scope → schedule → assign team → save.
+Alternate Flows: Re-scope approval required (configurable).
+Postconditions: Engagement exists for execution.
+Business Rules: Engagement must have owner and dates.
+Key Data: AuditEngagement, ScopeDefinition.
+UC-U3 — Execute Audit & Record Findings
+Goal: Record test results per control and capture findings.
+Primary Actor: Internal/External Auditor
+Secondary Actors: Control Owner
+Preconditions: Engagement exists; controls in scope.
+Trigger: Auditor starts execution.
+Main Flow: For each control → record test → mark result → attach evidence → create finding if needed.
+Alternate Flows: Evidence unavailable → mark “pending” and set follow-up.
+Postconditions: Findings recorded.
+Business Rules: Finding severity scale standardized.
+Key Data: AuditTest, Finding.
+UC-U4 — Track Corrective Actions / Remediation
+Goal: Create actions from findings; assign owner; track to closure.
+Primary Actor: Control Owner / Project Owner
+Secondary Actors: Auditor
+Preconditions: Finding exists.
+Trigger: User clicks “Create Action”.
+Main Flow: Define action → set due date → update status/progress → close when done.
+Alternate Flows: Overdue triggers alerts/escalations.
+Postconditions: Remediation tracked.
+Business Rules: Closure may require auditor verification (configurable).
+Key Data: ActionItem, ActionStatusHistory.
+UC-U5 — Audit Report Generation
+Goal: Generate audit summaries (findings by severity, failures, overdue actions).
+Primary Actor: Auditor
+Secondary Actors: Management
+Preconditions: Audit completed or in reporting state.
+Trigger: Auditor clicks “Generate Report”.
+Main Flow: Aggregate metrics → render report → export/share.
+Alternate Flows: Draft report for review before publishing.
+Postconditions: Report available as evidence.
+Business Rules: Only auditors can publish reports.
+Key Data: AuditReport, ReportArtifact.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+Module 7 — Incident & Exception Management
+UC-I1 — Log and Manage Incidents
+Goal: Record, triage, investigate, resolve incidents; link to risks/controls.
+Primary Actor: Incident Manager
+Secondary Actors: Reporter (any staff), Risk Manager
+Preconditions: Access & identity working.
+Trigger: Reporter opens “Report Incident”.
+Main Flow
+1.	Reporter logs incident (title, description, date/time, type, impact, severity, affected assets).
+2.	System creates incident “New” and routes to Incident Manager; sends notification.
+3.	Incident Manager triages, confirms severity/priority, links risks/controls/implementations, assigns tasks; status → In Progress.
+4.	Containment actions recorded; resolve; post-mortem (root cause, lessons learned, improvements) and link to risks/controls/projects; status → Closed.
+Alternate Flows: False positive; major incident escalation workflow.
+Postconditions: Incident lifecycle fully documented and linked for learning.
+Business Rules: Some incidents require regulatory notification tracking + deadlines; critical closure requires sign-off.
+Key Data: Incident, IncidentTask, IncidentLink.
+UC-I2 — Incident Workflow & Status
+Goal: Transition incident statuses (New → In Progress → Contained → Resolved → Closed).
+Primary Actor: Incident Manager
+Secondary Actors: Management (for major incidents)
+Preconditions: Incident exists.
+Trigger: Manager updates status.
+Main Flow: Validate required fields per status → update → notify stakeholders.
+Alternate Flows: Reopen incident if recurrence.
+Postconditions: Current status accurate.
+Business Rules: Status transitions controlled; audit log immutable.
+Key Data: IncidentStatusHistory.
+UC-I3 — Root Cause & Lessons Learned
+Goal: Document root cause; link to risks/controls; capture lessons learned.
+Primary Actor: Incident Manager
+Secondary Actors: Risk Manager
+Preconditions: Incident investigated/resolved.
+Trigger: Post-incident review step.
+Main Flow: Record RCA → propose control/risk updates → create improvement tasks/projects → save.
+Alternate Flows: RCA pending external vendor → mark pending and follow-up.
+Postconditions: Knowledge retained for audits.
+Business Rules: Mandatory RCA for high/critical incidents.
+Key Data: RootCauseRecord, LessonLearned, ProjectLink.
+UC-I4 — Exceptions Lifecycle (with incident context)
+Goal: Create/review/approve/extend/revoke exceptions related to incidents.
+Primary Actor: Compliance Officer
+Secondary Actors: Business Owner, Incident Manager
+Preconditions: Exception needed and linked to incident.
+Trigger: Create exception from incident context.
+Main Flow: Same as UC-M4 + incident linkage.
+Alternate Flows: Incident closed → auto review exception validity.
+Postconditions: Exception tracked with expiry.
+Business Rules: Exceptions must have valid dates + approval.
+Key Data: Exception, IncidentExceptionLink.
+________________________________________
+
+Module 8 — Policy Management
+UC-Y1 — Policy Lifecycle & User Acknowledgement
+Goal: Create/review/approve/publish policies; track acknowledgements.
+Primary Actor: Policy Owner
+Secondary Actors: Management Approver, End User
+Preconditions: Policy module enabled; users/roles exist.
+Trigger: Policy Owner opens “Policy Management”.
+Main Flow
+1.	Create policy draft (metadata + content/attachments).
+2.	Submit for approval → status Pending Approval; approve or request changes.
+3.	Publish approved policy → new version number; visible in policy portal; trigger acknowledgements.
+4.	Users acknowledge; system records user/time/version; reminders for overdue.
+5.	Periodic review → extend date or revise content (new version, approval cycle).
+
+Alternate Flows: Retire policy; minor change rule may skip re-acknowledgement (configurable).
+Postconditions: Policy versions, approvals and acknowledgements preserved for audit.
+Business Rules: Published content immutable (new version required); mandatory acknowledgement for certain categories.
+Key Data: Policy, PolicyVersion, PolicyAcknowledgement.
+
+UC-Y2 — Versioning & Change History
+Goal: Maintain versions; view diff; keep approval history.
+Primary Actor: Policy Owner
+Secondary Actors: Auditor
+Preconditions: Policy exists.
+Trigger: Owner edits or publishes revision.
+Main Flow: Create new draft version → approvals → publish → archive old version.
+Alternate Flows: View diff between versions.
+Postconditions: Version chain maintained.
+Business Rules: Old versions not editable.
+Key Data: PolicyVersion, VersionDiff.
+UC-Y3 — Policy Review & Approval Workflow
+Goal: Periodic reviews; route approvals; record decisions.
+Primary Actor: Policy Owner
+Secondary Actors: Management
+Preconditions: Review cycle configured.
+Trigger: Review due date reached or owner initiates review.
+Main Flow: Submit review → approve/reject/change request → log decisions.
+Alternate Flows: Overdue review escalation.
+Postconditions: Review completed and logged.
+Business Rules: Review frequency enforced (annually etc.).
+Key Data: ReviewSchedule, ApprovalDecision.
+UC-Y4 — Publish Policies to End Users
+Goal: Publish policies in portal; control visibility by role/BU.
+Primary Actor: Policy Owner
+Secondary Actors: End Users
+Preconditions: Policy approved.
+Trigger: Owner clicks Publish.
+Main Flow: Define audience → publish → notify targeted users.
+Alternate Flows: Unpublish/retire.
+Postconditions: Users can access applicable policies.
+Business Rules: Audience rules must respect access control.
+Key Data: PolicyAudienceRule, Notification.
+
+
+UC-Y5 — Policy Acknowledgement / Awareness
+Goal: Track who acknowledged which policy/version and when.
+Primary Actor: End User
+Secondary Actors: HR/Compliance (reports)
+Preconditions: Policy published with acknowledgement required.
+Trigger: User logs in or opens policy portal.
+Main Flow: User reads → clicks acknowledge → system records timestamp/version.
+Alternate Flows: User ignores → reminders; escalation if overdue.
+Postconditions: Evidence of awareness captured.
+Business Rules: Acknowledgement deadlines configurable; immutable record.
+Key Data: PolicyAcknowledgement.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+
+Module 9 — Asset & Data Flow Management (Optional)
+UC-S1 — Maintain Asset Register
+Goal: Register applications/databases/servers/processes with classification and owners.
+Primary Actor: GRC Admin
+Secondary Actors: Asset Owner
+Preconditions: Asset module enabled.
+Trigger: User opens “Assets”.
+Main Flow: Create/update asset → assign owner/classification → link to BU → save.
+Alternate Flows: Import assets via CSV (UC-X1 extension).
+Postconditions: Asset register maintained.
+Business Rules: Owner required; classification mandatory.
+Key Data: Asset, AssetClassification.
+UC-S2 — Data Flows / Business Processes
+Goal: Define data flows (source, destination, purpose, legal basis, processors).
+Primary Actor: Data Protection Officer / Compliance Officer
+Secondary Actors: Process Owners
+Preconditions: Assets/processes exist.
+Trigger: User opens “Data Flows”.
+Main Flow: Create flow → attach assets → define purpose/legal basis → save.
+Alternate Flows: Flow changes require review.
+Postconditions: Data flows documented.
+Business Rules: GDPR-style completeness rules configurable.
+Key Data: DataFlow, DataFlowNode, Processor.
+
+UC-S3 — Link Assets to Risks, Controls, Policies
+Goal: Associate risks/controls/policies with assets for impact assessment.
+Primary Actor: Risk Manager / Compliance Officer
+Secondary Actors: Asset Owner
+Preconditions: Assets and objects exist.
+Trigger: User opens object → “Linked Assets”.
+Main Flow: Search/select assets → link with notes → save.
+Alternate Flows: Asset retired → retain history.
+Postconditions: Better traceability for audits/assessments.
+Business Rules: Access control must restrict sensitive assets.
+Key Data: AssetLink.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+
+
+
+Module 10 — Project & Improvement Management
+UC-J1 — Create GRC Projects
+Goal: Create projects linked to risks/controls/findings (e.g., implement MFA).
+
+Primary Actor: Project Owner
+
+Secondary Actors: GRC Admin
+
+Preconditions: Project module enabled.
+
+Trigger: User clicks “New Project”.
+
+Main Flow: Create project → link to drivers (risk/finding/control) → save.
+
+Alternate Flows: Template-based project creation.
+
+Postconditions: Improvement initiative trackable.
+
+Business Rules: Projects must have owner and due dates.
+
+Key Data: Project, ProjectLink.
+
+UC-J2 — Manage Tasks & Milestones
+Goal: Manage tasks/milestones, due dates, progress.
+
+Primary Actor: Project Owner
+
+Secondary Actors: Task Assignees
+
+Preconditions: Project exists.
+
+Trigger: User opens project tasks.
+
+Main Flow: Create tasks → assign → update progress/status → close.
+
+Alternate Flows: Overdue escalation.
+
+Postconditions: Work tracked to closure.
+
+Business Rules: Task ownership required; status workflow configured.
+
+Key Data: ProjectTask, Milestone, StatusHistory. (Scope list shows UC-J2 continuation.)
+________________________________________
+
+
+
+
+
+
+
+
+
+
+Module 11 — Dashboards & Reporting
+UC-D1 — View Role-Based Dashboard
+Goal: Provide tailored dashboards per role (Risk/Compliance/Audit/Management).
+
+Primary Actor: Any User
+
+Preconditions: User logged in; widgets configured; data exists.
+
+Trigger: Redirect after login or user clicks “Dashboard”.
+
+Main Flow
+1.	System detects role(s) and loads dashboard layout.
+2.	Shows relevant widgets (risk heatmap, compliance %, audits, incidents, KPIs).
+3.	User filters (date/program/BU) and drills down to lists.
+
+Alternate Flows: Multiple roles → combined dashboard or selector.
+
+Postconditions: None.
+
+Business Rules: Widget data must respect access scope.
+
+Key Data: DashboardLayout, Widget, KPIQuery.
+________________________________________
+
+
+
+
+Module 12 — Imports, Exports & Integrations
+UC-X1 — Import Data via CSV
+Goal: Import standards, controls, assets, mappings, etc.
+
+Primary Actor: GRC Admin / Compliance Officer
+
+Secondary Actors: System Admin
+
+Preconditions: Import templates configured.
+
+Trigger: User selects “Import CSV”.
+
+Main Flow: Upload CSV → map columns → validate → run import job → show results/errors.
+
+Alternate Flows: Partial import with rollback option.
+
+Postconditions: Data imported and auditable.
+
+Business Rules: Import permissions role-based; logs mandatory.
+
+Key Data: ImportJob, ImportRowError. (This module is explicitly in your plan/scope list.)
+
+UC-X2 — REST API Integration
+Goal: Integrate via REST APIs for external systems (tickets, CMDB, IdP, etc.).
+
+Primary Actor: System Admin / Integration Admin
+
+Secondary Actors: External System
+
+Preconditions: API credentials and endpoints configured.
+
+Trigger: Integration job runs or external system calls API.
+
+Main Flow: Authenticate integration → push/pull entities → log transactions → handle retries.
+
+Alternate Flows: API error → queue retry; alert on repeated failure.
+
+Postconditions: Synced data available.
+
+Business Rules: Rate limits; least privilege tokens; full audit trail.
+
+Key Data: IntegrationConfig, ApiToken, SyncJob, WebhookEvent.
+________________________________________
+
+
+
+
+
+
+
+
+
+
+Module 13 — System Administration & Logging
+UC-Z1 — Configure System Settings & Logging
+Goal: Configure global settings (scales, retention, notifications) and system logging.
+Primary Actor: System Admin
+Secondary Actors: Auditor (read)
+Preconditions: Admin authorized.
+Trigger: Admin opens “System Settings”.
+Main Flow: 
+Update settings → save → system validates → logs config changes → applies settings.
+
+Alternate Flows: 
+Setting requires restart → mark pending and notify admin.
+
+Postconditions: Settings active; audit trail recorded.
+Business Rules: Settings changes must be auditable; some settings restricted to SUPER_ADMIN.
+Key Data: SystemSetting, ConfigChangeLog.
+
+
+Class Diagram
+Static Model 0 — Common + IAM (Identity & Access)
+Diagram 0A — Common Base Classes + IAM Core
+
+ 
+
+Static Model 1 — Programs & Standards
+Diagram 1A — Program ↔ Standard ↔ StandardRequirement
+(Your backend has Program, Standard, StandardRequirement and Program–Standard is many-to-many.)
+ 
+Static Model 2 — Control & Implementation Management
+Diagram 2A — Control Library + Mappings + Implementations
+(Backend has Control, ControlStandardMapping, ControlImplementation, and owner User.)
+ 
+
+Static Model 3 — Risk Management
+Diagram 3A — Risk + Category + Link to Controls
+(Backend has Risk, RiskCategory, many-to-many with Control, plus Owner/Reviewer User.)
+ 
+  
+
+Static Model 4 — Compliance & Assessments
+Your backend separates assessment entities and also includes compliance entities (ComplianceStandard, ComplianceRequirement, etc.).
+To keep the model coherent (and reusable for UC-M1..UC-M5), the static model below is the consolidated view:
+Diagram 4A — Assessment Core + Exceptions + Evidence (Requirement-driven)
+

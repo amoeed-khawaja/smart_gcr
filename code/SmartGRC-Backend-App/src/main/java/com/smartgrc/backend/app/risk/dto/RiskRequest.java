@@ -1,0 +1,34 @@
+package com.smartgrc.backend.app.risk.dto;
+
+import com.smartgrc.backend.app.risk.entity.RiskCategory;
+import com.smartgrc.backend.app.risk.entity.RiskType;
+import com.smartgrc.backend.app.risk.entity.RiskStatus;
+import com.smartgrc.backend.app.risk.entity.TreatmentStatus;
+import lombok.Data;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Data
+public class RiskRequest {
+
+    private String code;
+    private String title;
+    private String description;
+
+    private RiskCategory category;
+    private RiskType type;
+    private RiskStatus status;        // optional on create, default OPEN if null
+
+    private Integer likelihood;       // 1–5
+    private Integer impact;           // 1–5
+
+    private Long ownerId;
+    private Long reviewerId;
+
+    private List<Long> controlIds;
+
+    private String treatmentPlan;
+    private LocalDate treatmentDueDate;
+    private TreatmentStatus treatmentStatus; // defaults to NOT_STARTED if null
+}
