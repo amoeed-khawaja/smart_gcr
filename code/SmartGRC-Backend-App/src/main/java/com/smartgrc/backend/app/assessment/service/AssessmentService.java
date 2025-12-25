@@ -21,4 +21,19 @@ public interface AssessmentService {
     AssessmentExceptionResponse createException(Long assessmentItemId,
                                                 AssessmentExceptionRequest request,
                                                 Long currentUserId);
+    
+    // UC-M1: Finalize assessment with validation
+    AssessmentResponse finalizeAssessment(Long assessmentId, Long currentUserId);
+    
+    // UC-M1: Reopen assessment (authorized roles)
+    AssessmentResponse reopenAssessment(Long assessmentId, Long currentUserId);
+    
+    // UC-M1: Get compliance summary report
+    ComplianceSummaryResponse getComplianceSummary(Long assessmentId);
+    
+    // UC-M2: Bulk update assessment items
+    AssessmentResponse bulkUpdateItems(Long assessmentId, com.smartgrc.backend.app.assessment.dto.BulkUpdateRequest request, Long currentUserId);
+    
+    // UC-M2: Get status history for an item
+    List<com.smartgrc.backend.app.assessment.dto.StatusHistoryResponse> getStatusHistory(Long itemId);
 }

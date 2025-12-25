@@ -149,11 +149,14 @@ public class Risk extends BaseEntity {
                         if (m.getControl() != null && m.getControl().getEffectivenessScore() != null) {
                             return m.getControl().getEffectivenessScore();
                         } else if (m.getImplementation() != null && m.getImplementation().getStatus() != null) {
-                            // Implementation effectiveness based on status
+                            // UC-R4: Implementation effectiveness based on status
+                            // Business Rule: Planned mitigation reduces effectiveness only partially (configurable)
+                            // Effectiveness percentages: IN_PLACE=80%, IN_PROGRESS=50%, PLANNED=20%, RETIRED=0%
                             String status = m.getImplementation().getStatus().name();
                             if ("IN_PLACE".equals(status)) return 80;
                             if ("IN_PROGRESS".equals(status)) return 50;
-                            if ("PLANNED".equals(status)) return 20;
+                            if ("PLANNED".equals(status)) return 20; // UC-R4: Partial effectiveness for planned
+                            if ("RETIRED".equals(status)) return 0; // UC-R4: Retired implementations have no effectiveness
                             return 0;
                         } else if (m.getEffectiveness() != null) {
                             return m.getEffectiveness();

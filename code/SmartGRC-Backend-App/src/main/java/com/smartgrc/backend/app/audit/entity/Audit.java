@@ -81,4 +81,24 @@ public class Audit extends BaseAuditEntity {
     // Findings
     @OneToMany(mappedBy = "audit", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<AuditFinding> findings = new HashSet<>();
+
+    // UC-U2: Link to engagement
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "engagement_id")
+    private AuditEngagement engagement;
+
+    // UC-U1: In-scope controls
+    @OneToMany(mappedBy = "audit", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<AuditControl> auditControls = new HashSet<>();
+
+    // UC-U1: Lock results when audit is closed
+    @Column(name = "is_locked")
+    private Boolean isLocked = false; // UC-U1: Lock results when closed
+
+    @Column(name = "locked_at")
+    private java.time.Instant lockedAt; // When audit was locked
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "locked_by_id")
+    private User lockedBy; // Who locked the audit
 }

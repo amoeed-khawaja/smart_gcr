@@ -49,4 +49,57 @@ public interface AuditService {
      * Group open MAJOR nonconformities by GRC Program (via Control -> ControlStandardMapping -> Program).
      */
     List<MajorNcProgramSummaryDTO> getMajorOpenNcByProgram();
+
+    // ----------------------------------------------------------------------
+    // UC-U2: Audit Engagement Management
+    // ----------------------------------------------------------------------
+    EngagementResponse createEngagement(EngagementRequest request, Long currentUserId);
+    EngagementResponse updateEngagement(Long id, EngagementRequest request, Long currentUserId);
+    EngagementResponse getEngagement(Long id);
+    List<EngagementResponse> getAllEngagements();
+    void deleteEngagement(Long id);
+
+    // ----------------------------------------------------------------------
+    // UC-U1: Audit Control Management
+    // ----------------------------------------------------------------------
+    void addControlToAudit(Long auditId, Long controlId, String testObjective);
+    void removeControlFromAudit(Long auditId, Long controlId);
+    List<com.smartgrc.backend.app.audit.dto.AuditControlResponse> getAuditControls(Long auditId);
+
+    // ----------------------------------------------------------------------
+    // UC-U3: Audit Test Management
+    // ----------------------------------------------------------------------
+    AuditTestResponse createTest(Long auditControlId, AuditTestRequest request, Long currentUserId);
+    AuditTestResponse updateTest(Long testId, AuditTestRequest request, Long currentUserId);
+    void deleteTest(Long testId);
+    List<AuditTestResponse> getTestsByAuditControl(Long auditControlId);
+    List<AuditTestResponse> getTestsByAudit(Long auditId);
+
+    // ----------------------------------------------------------------------
+    // UC-U1: Lock Audit Results
+    // ----------------------------------------------------------------------
+    AuditResponse lockAudit(Long auditId, Long currentUserId);
+    AuditResponse unlockAudit(Long auditId, Long currentUserId);
+
+    // ----------------------------------------------------------------------
+    // UC-U4: Action Item Management
+    // ----------------------------------------------------------------------
+    ActionItemResponse createActionItem(Long findingId, ActionItemRequest request, Long currentUserId);
+    ActionItemResponse updateActionItem(Long actionId, ActionItemRequest request, Long currentUserId);
+    ActionItemResponse updateActionStatus(Long actionId, com.smartgrc.backend.app.audit.entity.ActionStatus status, Integer progressPercentage, String notes, Long currentUserId);
+    ActionItemResponse verifyActionItem(Long actionId, Long currentUserId);
+    void deleteActionItem(Long actionId);
+    List<ActionItemResponse> getActionItemsByFinding(Long findingId);
+    List<ActionItemResponse> getActionItemsByAudit(Long auditId);
+    List<ActionItemResponse> getOverdueActionItems();
+    List<com.smartgrc.backend.app.audit.dto.ActionStatusHistoryResponse> getActionStatusHistory(Long actionId);
+
+    // ----------------------------------------------------------------------
+    // UC-U5: Audit Report Generation
+    // ----------------------------------------------------------------------
+    AuditReportResponse generateReport(Long auditId, AuditReportRequest request, Long currentUserId);
+    AuditReportResponse getReport(Long reportId);
+    List<AuditReportResponse> getReportsByAudit(Long auditId);
+    void publishReport(Long reportId, Long currentUserId);
+    byte[] downloadReportArtifact(Long reportId);
 }

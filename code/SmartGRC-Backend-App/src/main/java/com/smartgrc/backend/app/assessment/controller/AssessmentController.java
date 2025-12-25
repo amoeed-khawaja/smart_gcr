@@ -122,4 +122,75 @@ public class AssessmentController {
                                                                             @PathVariable Long standardId) {
         return ResponseEntity.ok(assessmentService.getByProgramAndStandard(programId, standardId));
     }
+
+    // ----------------------------------------------------------------------
+    // UC-M1: Finalize and Reopen Assessment
+    // ----------------------------------------------------------------------
+    @PostMapping("/{id}/finalize")
+    public ResponseEntity<?> finalizeAssessment(@PathVariable Long id,
+                                                HttpServletRequest httpRequest) {
+        User user = authorizationService.getUserFromRequest(httpRequest).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(401).body("Unauthorized: missing or invalid token");
+        }
+        if (!authorizationService.hasRole(user, "ROLE_ADMIN")
+                && !authorizationService.hasRole(user, "ROLE_COMPLIANCE_OFFICER")) {
+            return ResponseEntity.status(403).body("Access denied: ADMIN or COMPLIANCE_OFFICER required");
+        }
+
+        AssessmentResponse response = assessmentService.finalizeAssessment(id, user.getId());
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/{id}/reopen")
+    public ResponseEntity<?> reopenAssessment(@PathVariable Long id,
+                                               HttpServletRequest httpRequest) {
+        User user = authorizationService.getUserFromRequest(httpRequest).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(401).body("Unauthorized: missing or invalid token");
+        }
+        if (!authorizationService.hasRole(user, "ROLE_ADMIN")
+                && !authorizationService.hasRole(user, "ROLE_COMPLIANCE_OFFICER")) {
+            return ResponseEntity.status(403).body("Access denied: ADMIN or COMPLIANCE_OFFICER required");
+        }
+
+        AssessmentResponse response = assessmentService.reopenAssessment(id, user.getId());
+        return ResponseEntity.ok(response);
+    }
+
+    // ----------------------------------------------------------------------
+    // UC-M1: Compliance Summary Report
+    // ----------------------------------------------------------------------
+    @GetMapping("/{id}/summary")
+    public ResponseEntity<com.smartgrc.backend.app.assessment.dto.ComplianceSummaryResponse> getComplianceSummary(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(assessmentService.getComplianceSummary(id));
+    }
+
+    // ----------------------------------------------------------------------
+    // UC-M2: Bulk Update and Status History
+    // ----------------------------------------------------------------------
+    @PostMapping("/{id}/items/bulk-update")
+    public ResponseEntity<?> bulkUpdateItems(@PathVariable Long id,
+                                             @RequestBody com.smartgrc.backend.app.assessment.dto.BulkUpdateRequest request,
+                                             HttpServletRequest httpRequest) {
+        User user = authorizationService.getUserFromRequest(httpRequest).orElse(null);
+        if (user == null) {
+            return ResponseEntity.status(401).body("Unauthorized: missing or invalid token");
+        }
+        if (!authorizationService.hasRole(user, "ROLE_ADMIN")
+                && !authorizationService.hasRole(user, "ROLE_COMPLIANCE_OFFICER")) {
+            return ResponseEntity.status(403).body("Access denied: ADMIN or COMPLIANCE_OFFICER required");
+        }
+
+        request.setAssessmentId(id);
+        AssessmentResponse response = assessmentService.bulkUpdateItems(id, request, user.getId());
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/items/{itemId}/status-history")
+    public ResponseEntity<List<com.smartgrc.backend.app.assessment.dto.StatusHistoryResponse>> getStatusHistory(
+            @PathVariable Long itemId) {
+        return ResponseEntity.ok(assessmentService.getStatusHistory(itemId));
+    }
 }

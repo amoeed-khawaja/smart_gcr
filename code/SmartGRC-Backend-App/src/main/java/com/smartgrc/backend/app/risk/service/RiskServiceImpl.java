@@ -42,6 +42,7 @@ public class RiskServiceImpl implements RiskService {
     private final RiskMitigationRepository mitigationRepository;
     private final RiskLinkRepository linkRepository;
     private final StandardRepository standardRepository;
+    private final RiskAssessmentService assessmentService;
 
     @Override
     public RiskResponse create(RiskRequest request) {
@@ -391,25 +392,54 @@ public class RiskServiceImpl implements RiskService {
                 .effectiveness(request.getEffectiveness())
                 .build();
 
+        String warning = null;
+        boolean isRetired = false;
+        String implementationStatus = null;
+
         if (request.getControlId() != null) {
             Control control = controlRepository.findById(request.getControlId())
                     .orElseThrow(() -> new EntityNotFoundException("Control not found"));
             mitigation.setControl(control);
             mitigation.setMitigationType("CONTROL");
         } else {
+            // UC-R4: Link implementation with status tracking
             ControlImplementation impl = implementationRepository.findById(request.getImplementationId())
                     .orElseThrow(() -> new EntityNotFoundException("Implementation not found"));
+            
             mitigation.setImplementation(impl);
             mitigation.setMitigationType("IMPLEMENTATION");
+            
+            // UC-R4: Track implementation status
+            if (impl.getStatus() != null) {
+                implementationStatus = impl.getStatus().name();
+                
+                // UC-R4: Business Rule - Handle retired implementations
+                if ("RETIRED".equals(implementationStatus)) {
+                    isRetired = true;
+                    warning = "This implementation is RETIRED. Linkage is preserved for historical purposes. " +
+                             "Consider replacing with an active implementation.";
+                    // Allow linking retired implementations (keep historical linkage)
+                } else if ("PLANNED".equals(implementationStatus)) {
+                    // UC-R4: Planned mitigation reduces effectiveness only partially (configurable)
+                    // Effectiveness is already reduced in computeResidualScore (20% for PLANNED)
+                    warning = "This implementation is PLANNED. It will only partially reduce risk effectiveness. " +
+                             "Consider using IN_PLACE implementations for full effectiveness.";
+                }
+            }
         }
 
         RiskMitigation saved = mitigationRepository.save(mitigation);
         
-        // Recalculate residual score
+        // Recalculate residual score (considers implementation status)
         computeResidualScore(risk);
         riskRepository.save(risk);
 
-        return toMitigationResponse(saved);
+        RiskMitigationResponse response = toMitigationResponse(saved);
+        response.setImplementationStatus(implementationStatus);
+        response.setIsRetired(isRetired);
+        response.setWarning(warning);
+        
+        return response;
     }
 
     @Override
@@ -443,19 +473,86 @@ public class RiskServiceImpl implements RiskService {
     public RiskResponse updateResidualAssessment(Long id, Integer likelihood, Integer impact) {
         Risk risk = getRiskOrThrow(id);
         
+        // UC-R5: Legacy method - for backward compatibility
         // Update residual likelihood/impact (re-evaluation after mitigations)
         if (likelihood != null) {
-            // Could store residual likelihood separately, for now update main likelihood
-            // In a full implementation, you might want separate fields for residual likelihood/impact
+            risk.setLikelihood(likelihood);
         }
         if (impact != null) {
-            // Same as above
+            risk.setImpact(impact);
         }
 
         // Recalculate residual score
         computeResidualScore(risk);
         
         return toResponse(riskRepository.save(risk));
+    }
+
+    // ------------------------------------------------------------------------
+    // UC-R5: Rate Residual Risk
+    // ------------------------------------------------------------------------
+
+    @Override
+    public RiskResponse recordResidualAssessment(Long id, ResidualAssessmentRequest request) {
+        Risk risk = getRiskOrThrow(id);
+        
+        // UC-R5: Precondition validation
+        if (risk.getInherentScore() == null) {
+            throw new IllegalArgumentException("Inherent assessment must exist before recording residual assessment. Please record inherent assessment first.");
+        }
+        
+        if (risk.getMitigations() == null || risk.getMitigations().isEmpty()) {
+            throw new IllegalArgumentException("Mitigations must be linked before recording residual assessment. Please link mitigations first.");
+        }
+
+        // Update residual likelihood/impact
+        if (request.getLikelihood() != null) {
+            risk.setLikelihood(request.getLikelihood());
+        }
+        if (request.getImpact() != null) {
+            risk.setImpact(request.getImpact());
+        }
+
+        // Recalculate residual score
+        computeResidualScore(risk);
+        riskRepository.save(risk);
+
+        // UC-R5: Record assessment in history
+        if (request.getLikelihood() != null && request.getImpact() != null) {
+            assessmentService.recordResidualAssessment(id, request.getLikelihood(), request.getImpact(), 
+                    request.getNotes(), request.getAssessedById());
+        }
+        
+        // UC-R5: Compare to appetite thresholds
+        boolean exceedsAppetite = risk.exceedsAppetite();
+        
+        // UC-R5: Business Rule - If above appetite, force treatment decision workflow
+        if (exceedsAppetite && request.getForceTreatmentDecision() != null && request.getForceTreatmentDecision()) {
+            // If residual score exceeds appetite and no treatment selected, require treatment decision
+            if (risk.getTreatmentType() == null) {
+                throw new IllegalArgumentException(
+                        "Residual risk score (" + risk.getResidualScore() + 
+                        ") exceeds appetite threshold (" + risk.getRiskAppetiteThreshold() + 
+                        "). Treatment decision is required. Please select a treatment type (ACCEPT, MITIGATE, TRANSFER, or AVOID)."
+                );
+            }
+            
+            // UC-R5: Business Rule - Approval required for accept above appetite
+            if (risk.getTreatmentType() == TreatmentType.ACCEPT) {
+                if (request.getNotes() == null || request.getNotes().isBlank()) {
+                    throw new IllegalArgumentException(
+                            "Approval required for accepting risk above appetite threshold. " +
+                            "Please provide detailed justification in the notes field."
+                    );
+                }
+                // Could trigger approval workflow here
+            }
+        }
+
+        // Save updated risk
+        Risk saved = riskRepository.save(risk);
+        
+        return toResponse(saved);
     }
 
     private RiskMitigationResponse toMitigationResponse(RiskMitigation mitigation) {
@@ -472,10 +569,84 @@ public class RiskServiceImpl implements RiskService {
                    .controlName(mitigation.getControl().getName());
         }
         if (mitigation.getImplementation() != null) {
-            builder.implementationId(mitigation.getImplementation().getId())
-                   .implementationName(mitigation.getImplementation().getName());
+            ControlImplementation impl = mitigation.getImplementation();
+            builder.implementationId(impl.getId())
+                   .implementationName(impl.getName())
+                   .controlIdForImplementation(impl.getControl() != null ? impl.getControl().getId() : null);
+            
+            // UC-R4: Include implementation status
+            if (impl.getStatus() != null) {
+                String status = impl.getStatus().name();
+                builder.implementationStatus(status);
+                builder.isRetired("RETIRED".equals(status));
+                
+                // UC-R4: Generate warning for retired or planned implementations
+                if ("RETIRED".equals(status)) {
+                    builder.warning("This implementation is RETIRED. Linkage preserved for historical purposes.");
+                } else if ("PLANNED".equals(status)) {
+                    builder.warning("This implementation is PLANNED. It will only partially reduce risk effectiveness.");
+                }
+            }
         }
 
+        return builder.build();
+    }
+
+    // ------------------------------------------------------------------------
+    // UC-R4: Search Available Implementations for Mitigation
+    // ------------------------------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AvailableImplementationResponse> searchAvailableImplementations(String query, Long controlId) {
+        List<ControlImplementation> implementations;
+        
+        if (controlId != null) {
+            // Search implementations for a specific control
+            implementations = implementationRepository.findByControlId(controlId);
+        } else {
+            // Search all implementations
+            implementations = implementationRepository.findAll();
+        }
+        
+        // Filter by query if provided
+        if (query != null && !query.isBlank()) {
+            String lowerQuery = query.toLowerCase();
+            implementations = implementations.stream()
+                    .filter(impl -> 
+                        (impl.getName() != null && impl.getName().toLowerCase().contains(lowerQuery)) ||
+                        (impl.getDescription() != null && impl.getDescription().toLowerCase().contains(lowerQuery)) ||
+                        (impl.getControl() != null && impl.getControl().getName() != null && 
+                         impl.getControl().getName().toLowerCase().contains(lowerQuery))
+                    )
+                    .collect(Collectors.toList());
+        }
+        
+        return implementations.stream()
+                .map(this::toAvailableImplementationResponse)
+                .collect(Collectors.toList());
+    }
+    
+    private AvailableImplementationResponse toAvailableImplementationResponse(ControlImplementation impl) {
+        AvailableImplementationResponse.AvailableImplementationResponseBuilder builder = 
+                AvailableImplementationResponse.builder()
+                .id(impl.getId())
+                .name(impl.getName())
+                .description(impl.getDescription())
+                .relatedAssets(impl.getRelatedAssets())
+                .status(impl.getStatus() != null ? impl.getStatus().name() : null)
+                .isRetired(impl.getStatus() != null && "RETIRED".equals(impl.getStatus().name()));
+        
+        if (impl.getControl() != null) {
+            builder.controlId(impl.getControl().getId())
+                   .controlCode(impl.getControl().getCode())
+                   .controlName(impl.getControl().getName());
+        }
+        
+        if (impl.getOwner() != null) {
+            builder.ownerName(impl.getOwner().getUsername());
+        }
+        
         return builder.build();
     }
 

@@ -49,4 +49,11 @@ public class RiskReportController {
             @RequestParam(required = false) RiskStatus status) {
         return ResponseEntity.ok(service.getHeatmap(categoryId, ownerId, status));
     }
+
+    // UC-R7: Enhanced heatmap with filtering
+    @PostMapping("/heatmap/filtered")
+    public ResponseEntity<com.smartgrc.backend.app.risk.dto.HeatmapViewConfigResponse> getFilteredHeatmap(
+            @RequestBody com.smartgrc.backend.app.risk.dto.HeatmapViewConfigRequest config) {
+        return ResponseEntity.ok(service.getFilteredHeatmap(config));
+    }
 }

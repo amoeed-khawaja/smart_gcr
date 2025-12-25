@@ -39,9 +39,15 @@ public interface RiskService {
     void removeMitigation(Long riskId, Long mitigationId);
 
     List<RiskMitigationResponse> getMitigations(Long riskId);
+    
+    // UC-R4: Search available implementations for mitigation
+    List<AvailableImplementationResponse> searchAvailableImplementations(String query, Long controlId);
 
-    // UC-R1: Update residual assessment
+    // UC-R1: Update residual assessment (legacy - for backward compatibility)
     RiskResponse updateResidualAssessment(Long id, Integer likelihood, Integer impact);
+    
+    // UC-R5: Rate Residual Risk with full assessment recording
+    RiskResponse recordResidualAssessment(Long id, ResidualAssessmentRequest request);
 
     // UC-R2: Risk Register Management
     RiskResponse closeRisk(Long id, String rationale);

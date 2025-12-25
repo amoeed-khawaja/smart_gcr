@@ -23,6 +23,7 @@ public class AssessmentExceptionResponse {
     private String mitigationPlan;
 
     private LocalDate targetDate;
+    private LocalDate expiryDate; // UC-M1: Expiry date for exception
     private ExceptionStatus status;
 
     private Instant createdAt;

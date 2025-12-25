@@ -42,6 +42,17 @@ public class AuditServiceImpl implements AuditService {
     private final PolicyRepository policyRepository;
     private final RiskRepository riskRepository;
 
+    // UC-U1, UC-U2, UC-U3, UC-U4, UC-U5: New repositories
+    private final com.smartgrc.backend.app.audit.repository.AuditEngagementRepository engagementRepository;
+    private final com.smartgrc.backend.app.audit.repository.AuditControlRepository auditControlRepository;
+    private final com.smartgrc.backend.app.audit.repository.AuditTestRepository auditTestRepository;
+    private final com.smartgrc.backend.app.audit.repository.ActionItemRepository actionItemRepository;
+    private final com.smartgrc.backend.app.audit.repository.ActionStatusHistoryRepository actionStatusHistoryRepository;
+    private final com.smartgrc.backend.app.audit.repository.AuditReportRepository auditReportRepository;
+    private final com.smartgrc.backend.app.audit.repository.AuditReportArtifactRepository auditReportArtifactRepository;
+    private final com.smartgrc.backend.app.program.repository.ProgramRepository programRepository;
+    private final com.smartgrc.backend.app.standard.repository.StandardRepository standardRepository;
+
     // --------------------------------------------------
     // AUDIT
     // --------------------------------------------------

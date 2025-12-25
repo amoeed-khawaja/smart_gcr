@@ -47,6 +47,15 @@ public class AuditResponse {
 
     private List<AuditFindingSummary> findings;
 
+    // UC-U1: Lock status
+    private Boolean isLocked;
+    private Instant lockedAt;
+    private String lockedByUsername;
+
+    // UC-U2: Engagement link
+    private Long engagementId;
+    private String engagementName;
+
     private Instant createdAt;
     private Instant updatedAt;
 

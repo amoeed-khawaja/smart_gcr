@@ -126,4 +126,116 @@ public class RiskReportServiceImpl implements RiskReportService {
 
         return new RiskHeatmapResponse(1, 5, 1, 5, cells);
     }
+
+    // UC-R7: Enhanced heatmap with filtering
+    @Override
+    public com.smartgrc.backend.app.risk.dto.HeatmapViewConfigResponse getFilteredHeatmap(
+            com.smartgrc.backend.app.risk.dto.HeatmapViewConfigRequest config) {
+        
+        // Build query based on filters
+        List<com.smartgrc.backend.app.risk.entity.Risk> risks = riskRepository.findAll();
+        
+        // Apply filters
+        java.util.stream.Stream<com.smartgrc.backend.app.risk.entity.Risk> riskStream = risks.stream();
+        
+        if (config.getCategoryId() != null) {
+            riskStream = riskStream.filter(r -> r.getCategory() != null && 
+                    r.getCategory().getId().equals(config.getCategoryId()));
+        }
+        
+        if (config.getOwnerId() != null) {
+            riskStream = riskStream.filter(r -> r.getOwner() != null && 
+                    r.getOwner().getId().equals(config.getOwnerId()));
+        }
+        
+        if (config.getStatus() != null) {
+            riskStream = riskStream.filter(r -> r.getStatus() == config.getStatus());
+        }
+        
+        if (config.getFromDate() != null) {
+            riskStream = riskStream.filter(r -> r.getCreatedAt() != null && 
+                    r.getCreatedAt().isAfter(config.getFromDate().atStartOfDay()));
+        }
+        
+        if (config.getToDate() != null) {
+            riskStream = riskStream.filter(r -> r.getCreatedAt() != null && 
+                    r.getCreatedAt().isBefore(config.getToDate().plusDays(1).atStartOfDay()));
+        }
+        
+        if (Boolean.FALSE.equals(config.getIncludeArchived())) {
+            riskStream = riskStream.filter(r -> !Boolean.TRUE.equals(r.getIsArchived()));
+        }
+        
+        // Filter by program if specified (via RiskLink)
+        if (config.getProgramId() != null) {
+            final Long programId = config.getProgramId();
+            riskStream = riskStream.filter(r -> {
+                // Check if risk has a link to the specified program
+                return r.getLinks() != null && r.getLinks().stream()
+                        .anyMatch(link -> link.getLinkType() == com.smartgrc.backend.app.risk.entity.LinkType.PROGRAM &&
+                                (link.getEntityReference() != null && link.getEntityReference().equals(programId.toString())));
+            });
+        }
+        
+        List<com.smartgrc.backend.app.risk.entity.Risk> filteredRisks = riskStream.toList();
+        
+        // Build heatmap cells
+        java.util.Map<java.util.Map.Entry<Integer, Integer>, Long> cellMap = new java.util.HashMap<>();
+        List<com.smartgrc.backend.app.risk.dto.RiskSummaryForHeatmap> summaries = new java.util.ArrayList<>();
+        
+        for (com.smartgrc.backend.app.risk.entity.Risk risk : filteredRisks) {
+            Integer likelihood, impact, score;
+            String rating;
+            
+            // Use INHERENT or RESIDUAL based on config
+            if ("RESIDUAL".equalsIgnoreCase(config.getAssessmentType()) && risk.getResidualScore() != null) {
+                likelihood = risk.getLikelihood(); // Could be separate residual likelihood if stored
+                impact = risk.getImpact(); // Could be separate residual impact if stored
+                score = risk.getResidualScore();
+                rating = risk.getResidualRating();
+            } else {
+                likelihood = risk.getLikelihood();
+                impact = risk.getImpact();
+                score = risk.getInherentScore();
+                rating = risk.getInherentRating();
+            }
+            
+            if (likelihood != null && impact != null && score != null) {
+                java.util.Map.Entry<Integer, Integer> key = java.util.Map.entry(likelihood, impact);
+                cellMap.put(key, cellMap.getOrDefault(key, 0L) + 1);
+                
+                // Add to summaries for drill-down
+                summaries.add(com.smartgrc.backend.app.risk.dto.RiskSummaryForHeatmap.builder()
+                        .id(risk.getId())
+                        .code(risk.getCode())
+                        .title(risk.getTitle())
+                        .likelihood(likelihood)
+                        .impact(impact)
+                        .score(score)
+                        .rating(rating)
+                        .status(risk.getStatus() != null ? risk.getStatus().name() : null)
+                        .ownerName(risk.getOwner() != null ? risk.getOwner().getUsername() : null)
+                        .categoryTitle(risk.getCategory() != null ? risk.getCategory().getTitle() : null)
+                        .build());
+            }
+        }
+        
+        // Convert to heatmap cells
+        List<com.smartgrc.backend.app.risk.dto.RiskHeatmapCell> cells = cellMap.entrySet().stream()
+                .map(entry -> new com.smartgrc.backend.app.risk.dto.RiskHeatmapCell(
+                        entry.getKey().getKey(), // likelihood
+                        entry.getKey().getValue(), // impact
+                        entry.getValue() // count
+                ))
+                .toList();
+        
+        RiskHeatmapResponse heatmap = new RiskHeatmapResponse(1, 5, 1, 5, cells);
+        
+        return com.smartgrc.backend.app.risk.dto.HeatmapViewConfigResponse.builder()
+                .heatmap(heatmap)
+                .filters(config)
+                .totalRisks((long) filteredRisks.size())
+                .riskSummaries(summaries)
+                .build();
+    }
 }

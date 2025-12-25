@@ -75,6 +75,9 @@ export const riskAPI = {
     api.patch(`/risks/${id}/assessment`, null, { params: { likelihood, impact } }),
   updateResidualAssessment: (id, likelihood, impact) => 
     api.patch(`/risks/${id}/residual-assessment`, null, { params: { likelihood, impact } }),
+  // UC-R5: Record residual assessment with full workflow
+  recordResidualAssessment: (id, data) => 
+    api.post(`/risks/${id}/residual-assessment/record`, data),
   updateStatus: (id, status) => 
     api.patch(`/risks/${id}/status`, null, { params: { status } }),
   updateTreatment: (id, plan, dueDate, status) => 
@@ -87,6 +90,37 @@ export const riskAPI = {
   addMitigation: (id, data) => api.post(`/risks/${id}/mitigations`, data),
   removeMitigation: (riskId, mitigationId) => api.delete(`/risks/${riskId}/mitigations/${mitigationId}`),
   getMitigations: (id) => api.get(`/risks/${id}/mitigations`),
+  // UC-R4: Search available implementations for mitigation
+  searchAvailableImplementations: (query, controlId) => 
+    api.get('/risks/mitigations/available-implementations', { 
+      params: { query, controlId } 
+    }),
+  // UC-R6: Risk Treatment & Approval
+  createTreatmentDecision: (riskId, data) => 
+    api.post(`/risks/${riskId}/treatment/decision`, data),
+  getCurrentTreatmentDecision: (riskId) => 
+    api.get(`/risks/${riskId}/treatment/decision/current`),
+  getTreatmentDecisionHistory: (riskId) => 
+    api.get(`/risks/${riskId}/treatment/decision/history`),
+  submitTreatmentForApproval: (riskId, decisionId, data, requestedById) => 
+    api.post(`/risks/${riskId}/treatment/approval/submit`, data, { 
+      params: { decisionId, requestedById } 
+    }),
+  makeTreatmentApprovalDecision: (approvalId, data, approverId) => 
+    api.post(`/risks/treatment/approvals/${approvalId}/decide`, data, { 
+      params: { approverId } 
+    }),
+  getPendingTreatmentApprovals: (approverId) => 
+    api.get('/risks/treatment/approvals/pending', { params: { approverId } }),
+  getCurrentTreatmentApproval: (riskId) => 
+    api.get(`/risks/${riskId}/treatment/approval/current`),
+  getTreatmentApprovalHistory: (riskId) => 
+    api.get(`/risks/${riskId}/treatment/approval/history`),
+  // UC-R7: Risk Review & Heatmap
+  getFilteredHeatmap: (config) => 
+    api.post('/risk/reports/heatmap/filtered', config),
+  getRisksDueForReview: () => 
+    api.get('/risks/reviews/due'),
   getCategories: () => api.get('/risks/categories'),
   createCategory: (data) => api.post('/risks/categories', data),
   // Review endpoints (if not already in riskReviewAPI)
@@ -102,6 +136,11 @@ export const riskAPI = {
   // UC-R3: Risk Assessment
   recordInherentAssessment: (riskId, likelihood, impact, notes, assessedById) => 
     api.post(`/risks/assessments/${riskId}/inherent`, null, { 
+      params: { likelihood, impact, notes, assessedById } 
+    }),
+  // UC-R5: Record residual assessment
+  recordResidualAssessment: (riskId, likelihood, impact, notes, assessedById) => 
+    api.post(`/risks/assessments/${riskId}/residual`, null, { 
       params: { likelihood, impact, notes, assessedById } 
     }),
   getAssessmentHistory: (riskId, type) => 
@@ -266,6 +305,14 @@ export const assessmentAPI = {
   getByProgramAndStandard: (programId, standardId) => 
     api.get(`/assessments/program/${programId}/standard/${standardId}`),
   createException: (itemId, data) => api.post(`/assessments/items/${itemId}/exceptions`, data),
+  // UC-M1: Finalize and reopen assessment
+  finalizeAssessment: (id) => api.post(`/assessments/${id}/finalize`),
+  reopenAssessment: (id) => api.post(`/assessments/${id}/reopen`),
+  // UC-M1: Get compliance summary report
+  getComplianceSummary: (id) => api.get(`/assessments/${id}/summary`),
+  // UC-M2: Bulk update and status history
+  bulkUpdateItems: (id, data) => api.post(`/assessments/${id}/items/bulk-update`, data),
+  getStatusHistory: (itemId) => api.get(`/assessments/items/${itemId}/status-history`),
 }
 
 export const controlAssessmentAPI = {

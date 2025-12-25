@@ -25,4 +25,10 @@ public class RiskReviewController {
     public List<RiskReviewResponse> list(@PathVariable Long riskId) {
         return service.getReviewsForRisk(riskId);
     }
+
+    // UC-R7: Get risks due for review
+    @GetMapping("/reviews/due")
+    public List<com.smartgrc.backend.app.risk.dto.RiskReviewReminderResponse> getRisksDueForReview() {
+        return service.getRisksDueForReview();
+    }
 }

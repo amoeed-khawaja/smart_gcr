@@ -5,6 +5,7 @@ import com.smartgrc.backend.app.compliance.entity.ComplianceRequirement;
 import com.smartgrc.backend.app.control.entity.Control;
 import com.smartgrc.backend.app.policy.entity.Policy;
 import com.smartgrc.backend.app.risk.entity.Risk;
+import com.smartgrc.backend.app.user.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -36,6 +37,11 @@ public class AuditFinding extends BaseAuditEntity {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private NonconformityType type;
+
+    // UC-U1, UC-U3: Standardized severity scale
+    @Enumerated(EnumType.STRING)
+    @Column(name = "severity", length = 20)
+    private FindingSeverity severity; // CRITICAL, HIGH, MEDIUM, LOW
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -81,4 +87,23 @@ public class AuditFinding extends BaseAuditEntity {
     // Evidence list
     @OneToMany(mappedBy = "finding", cascade = CascadeType.ALL, orphanRemoval = true)
     private Set<AuditEvidence> evidenceItems = new HashSet<>();
+
+    // UC-U3: Link to audit test that generated this finding
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "audit_test_id")
+    private AuditTest auditTest;
+
+    // UC-U1: Recommendation for corrective action
+    @Column(columnDefinition = "TEXT")
+    private String recommendation; // Recommendation for fixing the issue
+
+    // UC-U1: Management review/sign-off for high severity
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reviewed_by_id")
+    private User reviewedBy; // Management reviewer
+
+    private java.time.Instant reviewedAt; // When reviewed
+
+    @Column(length = 2000)
+    private String reviewComments; // Review comments
 }

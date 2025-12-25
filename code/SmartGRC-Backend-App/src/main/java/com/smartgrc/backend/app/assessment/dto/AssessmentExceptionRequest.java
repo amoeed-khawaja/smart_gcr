@@ -12,5 +12,6 @@ public class AssessmentExceptionRequest {
     private String justification;
     private String mitigationPlan;
     private LocalDate targetDate;
+    private LocalDate expiryDate; // UC-M1: Expiry date for exception
     private ExceptionStatus status;
 }

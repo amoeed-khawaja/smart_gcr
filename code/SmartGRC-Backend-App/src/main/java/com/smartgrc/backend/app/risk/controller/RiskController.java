@@ -112,12 +112,34 @@ public class RiskController {
         return riskService.getMitigations(id);
     }
 
+    // ---------------------------------------------------------------------
+    // UC-R4: Search Available Implementations for Mitigation
+    // ---------------------------------------------------------------------
+
+    @GetMapping("/mitigations/available-implementations")
+    public List<AvailableImplementationResponse> searchAvailableImplementations(
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) Long controlId) {
+        return riskService.searchAvailableImplementations(query, controlId);
+    }
+
     @PatchMapping("/{id}/residual-assessment")
     public RiskResponse updateResidualAssessment(
             @PathVariable Long id,
             @RequestParam(required = false) Integer likelihood,
             @RequestParam(required = false) Integer impact) {
         return riskService.updateResidualAssessment(id, likelihood, impact);
+    }
+
+    // ---------------------------------------------------------------------
+    // UC-R5: Rate Residual Risk
+    // ---------------------------------------------------------------------
+
+    @PostMapping("/{id}/residual-assessment/record")
+    public RiskResponse recordResidualAssessment(
+            @PathVariable Long id,
+            @RequestBody ResidualAssessmentRequest request) {
+        return riskService.recordResidualAssessment(id, request);
     }
 
     // ---------------------------------------------------------------------

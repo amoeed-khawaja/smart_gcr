@@ -58,5 +58,11 @@ public class AssessmentResponse {
         private ComplianceLevel complianceLevel;
         private String evidence;
         private String comments;
+        
+        // UC-M1: Remediation plan and justification
+        private String remediationPlan;
+        private String justification;
+        private Boolean isMandatory;
+        private Boolean evidenceRequired;
     }
 }

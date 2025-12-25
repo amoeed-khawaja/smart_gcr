@@ -12,4 +12,9 @@ public interface ControlStandardMappingRepository extends JpaRepository<ControlS
                                                                   Long programId);
 
     List<ControlStandardMapping> findByControlId(Long controlId);
+    
+    // UC-M1: Find controls mapped to a requirement (optionally in a program)
+    List<ControlStandardMapping> findByStandardRequirementId(Long standardRequirementId);
+    
+    List<ControlStandardMapping> findByStandardRequirementIdAndProgramId(Long standardRequirementId, Long programId);
 }

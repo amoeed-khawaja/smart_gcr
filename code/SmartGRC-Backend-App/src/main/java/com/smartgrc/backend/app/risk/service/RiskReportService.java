@@ -31,6 +31,10 @@ public interface RiskReportService {
     public byte[] exportRiskRegisterPdf();
 
     RiskHeatmapResponse getHeatmap(Long categoryId, Long ownerId, RiskStatus status);
+    
+    // UC-R7: Enhanced heatmap with filtering
+    com.smartgrc.backend.app.risk.dto.HeatmapViewConfigResponse getFilteredHeatmap(
+            com.smartgrc.backend.app.risk.dto.HeatmapViewConfigRequest config);
 
 }
 

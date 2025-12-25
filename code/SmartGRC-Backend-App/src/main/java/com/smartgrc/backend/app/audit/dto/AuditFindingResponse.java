@@ -1,5 +1,6 @@
 package com.smartgrc.backend.app.audit.dto;
 
+import com.smartgrc.backend.app.audit.entity.FindingSeverity;
 import com.smartgrc.backend.app.audit.entity.FindingStatus;
 import com.smartgrc.backend.app.audit.entity.NonconformityType;
 import lombok.AllArgsConstructor;
@@ -24,12 +25,16 @@ public class AuditFindingResponse {
     private String clauseRef;
 
     private NonconformityType type;
+    private FindingSeverity severity; // UC-U1, UC-U3: Standardized severity
     private FindingStatus status;
 
     private String statement;
     private String rootCause;
     private String correctiveAction;
     private String correctiveActionPlan;
+    private String recommendation; // UC-U1: Recommendation
+
+    private Long auditTestId; // UC-U3: Link to audit test
 
     private LocalDate targetClosureDate;
     private LocalDate actualClosureDate;
