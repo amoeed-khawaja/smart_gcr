@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 import lombok.*;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 
 @Entity
@@ -29,6 +30,19 @@ public class Risk extends BaseEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    // UC-R1: Enhanced risk details
+    @Column(columnDefinition = "TEXT")
+    private String scenario; // Risk scenario description
+
+    @Column(columnDefinition = "TEXT")
+    private String cause; // Root cause
+
+    @Column(columnDefinition = "TEXT")
+    private String consequence; // Potential consequences
+
+    @Column(length = 500)
+    private String relatedAssets; // Related assets/systems (comma-separated or JSON)
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     private RiskCategory category;
@@ -46,14 +60,15 @@ public class Risk extends BaseEntity {
     private String inherentRating;   // Low / Medium / High / Critical
     private String residualRating;
 
-    // --- Ownership ---
-    @ManyToOne(fetch = FetchType.LAZY)
-    private User owner;
+    // --- Ownership (UC-R2: Mandatory) ---
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "owner_id", nullable = false)
+    private User owner; // UC-R2: Mandatory ownership
 
     @ManyToOne(fetch = FetchType.LAZY)
     private User reviewer;
 
-    // --- Control linkage ---
+    // --- Control linkage (legacy - kept for backward compatibility) ---
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(
             name = "risk_controls",
@@ -62,7 +77,16 @@ public class Risk extends BaseEntity {
     )
     private List<Control> relatedControls;
 
+    // UC-R1: Mitigations (controls/implementations as mitigations)
+    @OneToMany(mappedBy = "risk", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<RiskMitigation> mitigations = new ArrayList<>();
+
     // --- Treatment plan ---
+    @Enumerated(EnumType.STRING)
+    @Column(name = "treatment_type", length = 50)
+    private TreatmentType treatmentType; // UC-R1: ACCEPT, MITIGATE, TRANSFER, AVOID
+
     private String treatmentPlan;  // e.g. MFA rollout, firewall upgrade
 
     private LocalDate treatmentDueDate;
@@ -74,6 +98,27 @@ public class Risk extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(length = 50)
     private TreatmentStatus treatmentStatus;
+
+    // UC-R1: Review & monitoring
+    private LocalDate nextReviewDate;
+    private Integer reviewFrequencyMonths; // Auto-calculated based on rating
+
+    // UC-R1: Risk appetite threshold (configurable, default 12 = High)
+    private Integer riskAppetiteThreshold = 12; // Risks above this require approval to ACCEPT
+
+    // UC-R2: Close/Archive functionality
+    @Column(columnDefinition = "TEXT")
+    private String closeRationale; // Rationale when closing a risk
+
+    @Column(name = "is_archived")
+    private Boolean isArchived = false; // Archive flag
+
+    private LocalDate archivedDate; // When risk was archived
+
+    // UC-R2: RiskLinks for flexible linking to assets/controls/standards
+    @OneToMany(mappedBy = "risk", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<RiskLink> links = new ArrayList<>();
 
     // --- Audit Logs will attach separately ---
 
@@ -91,22 +136,91 @@ public class Risk extends BaseEntity {
         return "Low";
     }
 
+    /**
+     * UC-R1: Compute residual score considering mitigations (controls/implementations).
+     * Business Rule: If no mitigations exist, residual equals inherent (requires justification).
+     */
     public void computeResidualScore() {
-        if (relatedControls != null && !relatedControls.isEmpty()) {
+        // Use mitigations if available, otherwise fall back to relatedControls
+        if (mitigations != null && !mitigations.isEmpty()) {
+            // Calculate average effectiveness from mitigations
+            double totalEffectiveness = mitigations.stream()
+                    .mapToInt(m -> {
+                        if (m.getControl() != null && m.getControl().getEffectivenessScore() != null) {
+                            return m.getControl().getEffectivenessScore();
+                        } else if (m.getImplementation() != null && m.getImplementation().getStatus() != null) {
+                            // Implementation effectiveness based on status
+                            String status = m.getImplementation().getStatus().name();
+                            if ("IN_PLACE".equals(status)) return 80;
+                            if ("IN_PROGRESS".equals(status)) return 50;
+                            if ("PLANNED".equals(status)) return 20;
+                            return 0;
+                        } else if (m.getEffectiveness() != null) {
+                            return m.getEffectiveness();
+                        }
+                        return 0;
+                    })
+                    .sum();
 
+            double avgEffectiveness = totalEffectiveness / mitigations.size();
+            int reduction = (int) ((avgEffectiveness * inherentScore) / 100.0);
+            this.residualScore = Math.max(1, inherentScore - reduction);
+            this.residualRating = computeRating(residualScore);
+        } else if (relatedControls != null && !relatedControls.isEmpty()) {
+            // Fallback to legacy relatedControls
             int avgEffectiveness = (int) relatedControls.stream()
                     .mapToInt(Control::getEffectivenessScore)
                     .average()
                     .orElse(0);
 
             int reduction = (avgEffectiveness * inherentScore) / 100;
-
             this.residualScore = Math.max(1, inherentScore - reduction);
             this.residualRating = computeRating(residualScore);
         } else {
+            // No mitigations - residual equals inherent (requires justification per UC-R1)
             this.residualScore = inherentScore;
             this.residualRating = inherentRating;
         }
+    }
+
+    /**
+     * UC-R1: Calculate review frequency based on risk rating.
+     * Business Rule: Review frequency depends on rating.
+     */
+    public void calculateReviewFrequency() {
+        if (residualRating != null) {
+            String rating = residualRating.toUpperCase();
+            if ("CRITICAL".equals(rating)) {
+                this.reviewFrequencyMonths = 1; // Monthly for critical
+            } else if ("HIGH".equals(rating)) {
+                this.reviewFrequencyMonths = 3; // Quarterly for high
+            } else if ("MEDIUM".equals(rating)) {
+                this.reviewFrequencyMonths = 6; // Semi-annually for medium
+            } else {
+                this.reviewFrequencyMonths = 12; // Annually for low
+            }
+        } else if (inherentRating != null) {
+            // Use inherent if residual not set
+            String rating = inherentRating.toUpperCase();
+            if ("CRITICAL".equals(rating)) {
+                this.reviewFrequencyMonths = 1;
+            } else if ("HIGH".equals(rating)) {
+                this.reviewFrequencyMonths = 3;
+            } else if ("MEDIUM".equals(rating)) {
+                this.reviewFrequencyMonths = 6;
+            } else {
+                this.reviewFrequencyMonths = 12;
+            }
+        } else {
+            this.reviewFrequencyMonths = 12; // Default annual
+        }
+    }
+
+    /**
+     * UC-R1: Check if risk exceeds appetite threshold.
+     */
+    public boolean exceedsAppetite() {
+        return residualScore != null && residualScore > riskAppetiteThreshold;
     }
 
 }

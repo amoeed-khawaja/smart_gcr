@@ -73,12 +73,32 @@ export const riskAPI = {
     api.post(`/risks/search?page=${page}&size=${size}`, criteria),
   updateAssessment: (id, likelihood, impact) => 
     api.patch(`/risks/${id}/assessment`, null, { params: { likelihood, impact } }),
+  updateResidualAssessment: (id, likelihood, impact) => 
+    api.patch(`/risks/${id}/residual-assessment`, null, { params: { likelihood, impact } }),
   updateStatus: (id, status) => 
     api.patch(`/risks/${id}/status`, null, { params: { status } }),
   updateTreatment: (id, plan, dueDate, status) => 
     api.patch(`/risks/${id}/treatment`, null, { params: { plan, dueDate, status } }),
+  // UC-R1: Enhanced lifecycle methods
+  selectTreatment: (id, treatmentType, plan, dueDate, justification) => 
+    api.post(`/risks/${id}/treatment/select`, null, { 
+      params: { treatmentType, plan, dueDate, justification } 
+    }),
+  addMitigation: (id, data) => api.post(`/risks/${id}/mitigations`, data),
+  removeMitigation: (riskId, mitigationId) => api.delete(`/risks/${riskId}/mitigations/${mitigationId}`),
+  getMitigations: (id) => api.get(`/risks/${id}/mitigations`),
   getCategories: () => api.get('/risks/categories'),
   createCategory: (data) => api.post('/risks/categories', data),
+  // Review endpoints (if not already in riskReviewAPI)
+  getReviews: (id) => api.get(`/risks/${id}/reviews`),
+  createReview: (id, data) => api.post(`/risks/${id}/reviews`, data),
+  // UC-R2: Risk Register Management
+  closeRisk: (id, rationale) => api.post(`/risks/${id}/close`, null, { params: { rationale } }),
+  archiveRisk: (id) => api.post(`/risks/${id}/archive`),
+  unarchiveRisk: (id) => api.post(`/risks/${id}/unarchive`),
+  addLink: (id, data) => api.post(`/risks/${id}/links`, data),
+  removeLink: (riskId, linkId) => api.delete(`/risks/${riskId}/links/${linkId}`),
+  getLinks: (id) => api.get(`/risks/${id}/links`),
 }
 
 export const policyAPI = {
@@ -139,6 +159,13 @@ export const programAPI = {
   addStandard: (programId, standardId) => api.post(`/programs/${programId}/standards/${standardId}`),
   removeStandard: (programId, standardId) => api.delete(`/programs/${programId}/standards/${standardId}`),
   getStandards: (programId) => api.get(`/programs/${programId}/standards`),
+  // Cross-mapping (UC-P4)
+  createCrossMapping: (programId, data) => api.post(`/programs/${programId}/cross-mappings`, data),
+  updateCrossMapping: (programId, mappingId, data) => api.put(`/programs/${programId}/cross-mappings/${mappingId}`, data),
+  deleteCrossMapping: (programId, mappingId) => api.delete(`/programs/${programId}/cross-mappings/${mappingId}`),
+  getCrossMappings: (programId) => api.get(`/programs/${programId}/cross-mappings`),
+  findOverlappingRequirements: (programId) => api.get(`/programs/${programId}/cross-mappings/overlaps`),
+  getCrossMappingsByRequirement: (programId, requirementId) => api.get(`/programs/${programId}/cross-mappings/requirement/${requirementId}`),
 }
 
 export const standardAPI = {
@@ -152,6 +179,38 @@ export const standardAPI = {
   addRequirement: (standardId, data) => api.post(`/standards/${standardId}/requirements`, data),
   updateRequirement: (standardId, requirementId, data) => api.put(`/standards/${standardId}/requirements/${requirementId}`, data),
   deleteRequirement: (standardId, requirementId) => api.delete(`/standards/${standardId}/requirements/${requirementId}`),
+  // Import (UC-P3)
+  validateImport: (file, fieldMapping) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (fieldMapping) {
+      formData.append('fieldMapping', JSON.stringify(fieldMapping))
+    }
+    return api.post('/standards/import/validate', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+  executeImport: (file, options) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    if (options.dryRun !== undefined) {
+      formData.append('dryRun', options.dryRun)
+    }
+    if (options.description) {
+      formData.append('description', options.description)
+    }
+    if (options.fieldMapping) {
+      formData.append('fieldMapping', JSON.stringify(options.fieldMapping))
+    }
+    if (options.importOptions) {
+      formData.append('options', JSON.stringify(options.importOptions))
+    }
+    return api.post('/standards/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+  getImportJob: (jobId) => api.get(`/standards/import/${jobId}`),
+  cancelImport: (jobId) => api.post(`/standards/import/${jobId}/cancel`),
 }
 
 export const controlAPI = {
@@ -163,7 +222,27 @@ export const controlAPI = {
   getMappings: (id) => api.get(`/controls/${id}/mappings`),
   addMapping: (id, data) => api.post(`/controls/${id}/mappings`, data),
   deleteMapping: (controlId, mappingId) => api.delete(`/controls/${controlId}/mappings/${mappingId}`),
+  // Implementations (UC-C2, UC-C3)
   getImplementations: (id) => api.get(`/controls/${id}/implementations`),
+  getImplementation: (controlId, implId) => api.get(`/controls/${controlId}/implementations/${implId}`),
+  createImplementation: (controlId, data) => api.post(`/controls/${controlId}/implementations`, data),
+  updateImplementation: (controlId, implId, data) => api.put(`/controls/${controlId}/implementations/${implId}`, data),
+  deleteImplementation: (controlId, implId) => api.delete(`/controls/${controlId}/implementations/${implId}`),
+  retireImplementation: (controlId, implId, reason) => api.post(`/controls/${controlId}/implementations/${implId}/retire`, null, { params: { reason } }),
+  // Approval Workflow (UC-C4)
+  submitControlForApproval: (controlId, data, requestedById) => 
+    api.post(`/controls/${controlId}/approvals/submit`, data, { params: { requestedById } }),
+  submitImplementationForApproval: (controlId, implId, data, requestedById) => 
+    api.post(`/controls/${controlId}/implementations/${implId}/approvals/submit`, data, { params: { requestedById } }),
+  makeApprovalDecision: (approvalId, data, approverId) => 
+    api.post(`/controls/approvals/${approvalId}/decide`, data, { params: { approverId } }),
+  getPendingApprovals: (approverId) => api.get(`/controls/approvals/pending`, { params: { approverId } }),
+  getControlApprovalHistory: (controlId) => api.get(`/controls/${controlId}/approvals/history`),
+  getImplementationApprovalHistory: (controlId, implId) => api.get(`/controls/${controlId}/implementations/${implId}/approvals/history`),
+  getCurrentControlApproval: (controlId) => api.get(`/controls/${controlId}/approvals/current`),
+  getCurrentImplementationApproval: (controlId, implId) => api.get(`/controls/${controlId}/implementations/${implId}/approvals/current`),
+  // Lifecycle Management (UC-C1)
+  updateStatus: (id, status) => api.patch(`/controls/${id}/status`, null, { params: { status } }),
 }
 
 export const assessmentAPI = {

@@ -16,6 +16,12 @@ public class RiskRequest {
     private String title;
     private String description;
 
+    // UC-R1: Enhanced risk details
+    private String scenario;
+    private String cause;
+    private String consequence;
+    private String relatedAssets;
+
     private RiskCategory category;
     private RiskType type;
     private RiskStatus status;        // optional on create, default OPEN if null
@@ -23,7 +29,7 @@ public class RiskRequest {
     private Integer likelihood;       // 1–5
     private Integer impact;           // 1–5
 
-    private Long ownerId;
+    private Long ownerId; // UC-R2: Mandatory
     private Long reviewerId;
 
     private List<Long> controlIds;

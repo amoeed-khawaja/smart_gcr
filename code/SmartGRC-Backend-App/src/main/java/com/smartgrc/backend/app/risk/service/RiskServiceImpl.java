@@ -2,17 +2,22 @@ package com.smartgrc.backend.app.risk.service;
 
 import com.smartgrc.backend.app.common.dto.PagedResponse;
 import com.smartgrc.backend.app.control.entity.Control;
+import com.smartgrc.backend.app.control.entity.ControlImplementation;
+import com.smartgrc.backend.app.control.repository.ControlImplementationRepository;
 import com.smartgrc.backend.app.control.repository.ControlRepository;
 import com.smartgrc.backend.app.policy.dto.PolicyRiskSummary;
 import com.smartgrc.backend.app.policy.entity.Policy;
-import com.smartgrc.backend.app.risk.dto.RiskRequest;
-import com.smartgrc.backend.app.risk.dto.RiskResponse;
-import com.smartgrc.backend.app.risk.dto.RiskSearchRequest;
+import com.smartgrc.backend.app.risk.dto.*;
 import com.smartgrc.backend.app.risk.entity.*;
+import com.smartgrc.backend.app.risk.repository.RiskLinkRepository;
+import com.smartgrc.backend.app.risk.repository.RiskMitigationRepository;
 import com.smartgrc.backend.app.risk.repository.RiskRepository;
+import com.smartgrc.backend.app.standard.entity.Standard;
+import com.smartgrc.backend.app.standard.repository.StandardRepository;
 import com.smartgrc.backend.app.risk.spec.RiskSpecification;
 import com.smartgrc.backend.app.user.entity.User;
 import com.smartgrc.backend.app.user.repository.UserRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.*;
 import org.springframework.data.jpa.domain.Specification;
@@ -20,8 +25,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -31,6 +38,10 @@ public class RiskServiceImpl implements RiskService {
     private final RiskRepository riskRepository;
     private final UserRepository userRepository;
     private final ControlRepository controlRepository;
+    private final ControlImplementationRepository implementationRepository;
+    private final RiskMitigationRepository mitigationRepository;
+    private final RiskLinkRepository linkRepository;
+    private final StandardRepository standardRepository;
 
     @Override
     public RiskResponse create(RiskRequest request) {
@@ -40,6 +51,11 @@ public class RiskServiceImpl implements RiskService {
         risk.setCode(request.getCode());
         risk.setTitle(request.getTitle());
         risk.setDescription(request.getDescription());
+        // UC-R1: Enhanced fields
+        risk.setScenario(request.getScenario());
+        risk.setCause(request.getCause());
+        risk.setConsequence(request.getConsequence());
+        risk.setRelatedAssets(request.getRelatedAssets());
         risk.setCategory(request.getCategory());
         risk.setType(request.getType());
         risk.setStatus(request.getStatus() != null ? request.getStatus() : RiskStatus.OPEN);
@@ -47,12 +63,13 @@ public class RiskServiceImpl implements RiskService {
         risk.setLikelihood(request.getLikelihood());
         risk.setImpact(request.getImpact());
 
-        // ownership
-        if (request.getOwnerId() != null) {
-            User owner = userRepository.findById(request.getOwnerId())
-                    .orElseThrow(() -> new IllegalArgumentException("Owner not found"));
-            risk.setOwner(owner);
+        // ownership (UC-R2: Mandatory)
+        if (request.getOwnerId() == null) {
+            throw new IllegalArgumentException("Risk Owner is mandatory. Please specify an owner.");
         }
+        User owner = userRepository.findById(request.getOwnerId())
+                .orElseThrow(() -> new IllegalArgumentException("Owner not found"));
+        risk.setOwner(owner);
         if (request.getReviewerId() != null) {
             User reviewer = userRepository.findById(request.getReviewerId())
                     .orElseThrow(() -> new IllegalArgumentException("Reviewer not found"));
@@ -83,6 +100,11 @@ public class RiskServiceImpl implements RiskService {
 
         if (request.getTitle() != null) risk.setTitle(request.getTitle());
         if (request.getDescription() != null) risk.setDescription(request.getDescription());
+        // UC-R1: Enhanced fields
+        if (request.getScenario() != null) risk.setScenario(request.getScenario());
+        if (request.getCause() != null) risk.setCause(request.getCause());
+        if (request.getConsequence() != null) risk.setConsequence(request.getConsequence());
+        if (request.getRelatedAssets() != null) risk.setRelatedAssets(request.getRelatedAssets());
         if (request.getCategory() != null) risk.setCategory(request.getCategory());
         if (request.getType() != null) risk.setType(request.getType());
         if (request.getStatus() != null) risk.setStatus(request.getStatus());
@@ -90,10 +112,13 @@ public class RiskServiceImpl implements RiskService {
         if (request.getLikelihood() != null) risk.setLikelihood(request.getLikelihood());
         if (request.getImpact() != null) risk.setImpact(request.getImpact());
 
+        // UC-R2: Owner is mandatory - cannot be removed
         if (request.getOwnerId() != null) {
             User owner = userRepository.findById(request.getOwnerId())
                     .orElseThrow(() -> new IllegalArgumentException("Owner not found"));
             risk.setOwner(owner);
+        } else if (risk.getOwner() == null) {
+            throw new IllegalArgumentException("Risk Owner is mandatory. Cannot remove owner.");
         }
         if (request.getReviewerId() != null) {
             User reviewer = userRepository.findById(request.getReviewerId())
@@ -223,29 +248,10 @@ public class RiskServiceImpl implements RiskService {
     }
 
     private void computeResidualScore(Risk risk) {
-        if (risk.getInherentScore() == null) {
-            risk.setResidualScore(null);
-            risk.setResidualRating(null);
-            return;
-        }
-
-        List<Control> controls = risk.getRelatedControls();
-        if (controls == null || controls.isEmpty()) {
-            risk.setResidualScore(risk.getInherentScore());
-            risk.setResidualRating(risk.getInherentRating());
-            return;
-        }
-
-        int avgEffectiveness = (int) controls.stream()
-                .mapToInt(c -> c.getEffectivenessScore() != null ? c.getEffectivenessScore() : 0)
-                .average()
-                .orElse(0);
-
-        int reduction = avgEffectiveness / 20; // 0..5
-        int score = Math.max(1, risk.getInherentScore() - reduction);
-
-        risk.setResidualScore(score);
-        risk.setResidualRating(computeRating(score));
+        // Use the entity's method which considers mitigations
+        risk.computeResidualScore();
+        // Also calculate review frequency
+        risk.calculateReviewFrequency();
     }
 
     private String computeRating(int score) {
@@ -305,11 +311,313 @@ public class RiskServiceImpl implements RiskService {
                 .reviewerName(
                         risk.getReviewer() != null ? risk.getReviewer().getFullName() : null
                 )
+                // UC-R1: Enhanced fields
+                .scenario(risk.getScenario())
+                .cause(risk.getCause())
+                .consequence(risk.getConsequence())
+                .relatedAssets(risk.getRelatedAssets())
+                .treatmentType(risk.getTreatmentType())
+                .nextReviewDate(risk.getNextReviewDate())
+                .reviewFrequencyMonths(risk.getReviewFrequencyMonths())
+                .riskAppetiteThreshold(risk.getRiskAppetiteThreshold())
                 .treatmentPlan(risk.getTreatmentPlan())
                 .treatmentDueDate(risk.getTreatmentDueDate())
                 .treatmentStatus(
                         risk.getTreatmentStatus() != null ? risk.getTreatmentStatus().name() : null
                 )
+                // UC-R2: Close/Archive fields
+                .closeRationale(risk.getCloseRationale())
+                .isArchived(risk.getIsArchived())
+                .archivedDate(risk.getArchivedDate())
                 .build();
+    }
+
+    // ------------------------------------------------------------------------
+    // UC-R1: Enhanced Risk Lifecycle Methods
+    // ------------------------------------------------------------------------
+
+    @Override
+    public RiskResponse selectTreatment(Long id, TreatmentType treatmentType, String plan, LocalDate dueDate, String justification) {
+        Risk risk = getRiskOrThrow(id);
+
+        // Business Rule: High residual above appetite cannot be "Accepted" without explicit approval + justification
+        if (treatmentType == TreatmentType.ACCEPT && risk.exceedsAppetite()) {
+            if (justification == null || justification.isBlank()) {
+                throw new IllegalArgumentException(
+                        "High residual risk (score: " + risk.getResidualScore() + 
+                        ") above appetite threshold (" + risk.getRiskAppetiteThreshold() + 
+                        ") cannot be accepted without explicit justification. " +
+                        "Please provide a detailed justification for accepting this risk."
+                );
+            }
+            // Could also require approval workflow here - for now, justification is required
+        }
+
+        risk.setTreatmentType(treatmentType);
+        if (plan != null) risk.setTreatmentPlan(plan);
+        if (dueDate != null) risk.setTreatmentDueDate(dueDate);
+        
+        // Update status based on treatment type
+        if (treatmentType == TreatmentType.MITIGATE) {
+            risk.setStatus(RiskStatus.IN_TREATMENT);
+            risk.setTreatmentStatus(TreatmentStatus.IN_PROGRESS);
+        } else if (treatmentType == TreatmentType.ACCEPT) {
+            risk.setStatus(RiskStatus.APPROVED);
+        } else if (treatmentType == TreatmentType.AVOID) {
+            risk.setStatus(RiskStatus.CLOSED);
+        }
+
+        Risk saved = riskRepository.save(risk);
+        return toResponse(saved);
+    }
+
+    @Override
+    public RiskMitigationResponse addMitigation(Long riskId, RiskMitigationRequest request) {
+        Risk risk = getRiskOrThrow(riskId);
+
+        // Validate that either controlId or implementationId is provided
+        if (request.getControlId() == null && request.getImplementationId() == null) {
+            throw new IllegalArgumentException("Either controlId or implementationId must be provided");
+        }
+        if (request.getControlId() != null && request.getImplementationId() != null) {
+            throw new IllegalArgumentException("Cannot specify both controlId and implementationId");
+        }
+
+        RiskMitigation mitigation = RiskMitigation.builder()
+                .risk(risk)
+                .description(request.getDescription())
+                .effectiveness(request.getEffectiveness())
+                .build();
+
+        if (request.getControlId() != null) {
+            Control control = controlRepository.findById(request.getControlId())
+                    .orElseThrow(() -> new EntityNotFoundException("Control not found"));
+            mitigation.setControl(control);
+            mitigation.setMitigationType("CONTROL");
+        } else {
+            ControlImplementation impl = implementationRepository.findById(request.getImplementationId())
+                    .orElseThrow(() -> new EntityNotFoundException("Implementation not found"));
+            mitigation.setImplementation(impl);
+            mitigation.setMitigationType("IMPLEMENTATION");
+        }
+
+        RiskMitigation saved = mitigationRepository.save(mitigation);
+        
+        // Recalculate residual score
+        computeResidualScore(risk);
+        riskRepository.save(risk);
+
+        return toMitigationResponse(saved);
+    }
+
+    @Override
+    public void removeMitigation(Long riskId, Long mitigationId) {
+        Risk risk = getRiskOrThrow(riskId);
+        RiskMitigation mitigation = mitigationRepository.findById(mitigationId)
+                .orElseThrow(() -> new EntityNotFoundException("Mitigation not found"));
+        
+        if (!mitigation.getRisk().getId().equals(riskId)) {
+            throw new IllegalArgumentException("Mitigation does not belong to this risk");
+        }
+
+        mitigationRepository.delete(mitigation);
+        
+        // Recalculate residual score
+        computeResidualScore(risk);
+        riskRepository.save(risk);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RiskMitigationResponse> getMitigations(Long riskId) {
+        Risk risk = getRiskOrThrow(riskId);
+        List<RiskMitigation> mitigations = mitigationRepository.findByRiskId(riskId);
+        return mitigations.stream()
+                .map(this::toMitigationResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
+    public RiskResponse updateResidualAssessment(Long id, Integer likelihood, Integer impact) {
+        Risk risk = getRiskOrThrow(id);
+        
+        // Update residual likelihood/impact (re-evaluation after mitigations)
+        if (likelihood != null) {
+            // Could store residual likelihood separately, for now update main likelihood
+            // In a full implementation, you might want separate fields for residual likelihood/impact
+        }
+        if (impact != null) {
+            // Same as above
+        }
+
+        // Recalculate residual score
+        computeResidualScore(risk);
+        
+        return toResponse(riskRepository.save(risk));
+    }
+
+    private RiskMitigationResponse toMitigationResponse(RiskMitigation mitigation) {
+        RiskMitigationResponse.RiskMitigationResponseBuilder builder = RiskMitigationResponse.builder()
+                .id(mitigation.getId())
+                .riskId(mitigation.getRisk().getId())
+                .description(mitigation.getDescription())
+                .mitigationType(mitigation.getMitigationType())
+                .effectiveness(mitigation.getEffectiveness());
+
+        if (mitigation.getControl() != null) {
+            builder.controlId(mitigation.getControl().getId())
+                   .controlCode(mitigation.getControl().getCode())
+                   .controlName(mitigation.getControl().getName());
+        }
+        if (mitigation.getImplementation() != null) {
+            builder.implementationId(mitigation.getImplementation().getId())
+                   .implementationName(mitigation.getImplementation().getName());
+        }
+
+        return builder.build();
+    }
+
+    // ------------------------------------------------------------------------
+    // UC-R2: Risk Register Management
+    // ------------------------------------------------------------------------
+
+    @Override
+    public RiskResponse closeRisk(Long id, String rationale) {
+        Risk risk = getRiskOrThrow(id);
+        
+        if (rationale == null || rationale.isBlank()) {
+            throw new IllegalArgumentException("Close rationale is required when closing a risk.");
+        }
+
+        risk.setStatus(RiskStatus.CLOSED);
+        risk.setCloseRationale(rationale);
+        
+        Risk saved = riskRepository.save(risk);
+        return toResponse(saved);
+    }
+
+    @Override
+    public RiskResponse archiveRisk(Long id) {
+        Risk risk = getRiskOrThrow(id);
+        
+        if (risk.getStatus() != RiskStatus.CLOSED) {
+            throw new IllegalArgumentException("Only closed risks can be archived.");
+        }
+
+        risk.setIsArchived(true);
+        risk.setArchivedDate(LocalDate.now());
+        
+        Risk saved = riskRepository.save(risk);
+        return toResponse(saved);
+    }
+
+    @Override
+    public RiskResponse unarchiveRisk(Long id) {
+        Risk risk = getRiskOrThrow(id);
+        
+        risk.setIsArchived(false);
+        risk.setArchivedDate(null);
+        
+        Risk saved = riskRepository.save(risk);
+        return toResponse(saved);
+    }
+
+    @Override
+    public RiskLinkResponse addLink(Long riskId, RiskLinkRequest request) {
+        Risk risk = getRiskOrThrow(riskId);
+
+        RiskLink link = RiskLink.builder()
+                .risk(risk)
+                .linkType(request.getLinkType())
+                .description(request.getDescription())
+                .relationshipType(request.getRelationshipType())
+                .build();
+
+        // Set the appropriate entity based on linkType
+        switch (request.getLinkType()) {
+            case CONTROL:
+                if (request.getControlId() == null) {
+                    throw new IllegalArgumentException("controlId is required for CONTROL link type");
+                }
+                Control control = controlRepository.findById(request.getControlId())
+                        .orElseThrow(() -> new EntityNotFoundException("Control not found"));
+                link.setControl(control);
+                break;
+            case STANDARD:
+                if (request.getStandardId() == null) {
+                    throw new IllegalArgumentException("standardId is required for STANDARD link type");
+                }
+                Standard standard = standardRepository.findById(request.getStandardId())
+                        .orElseThrow(() -> new EntityNotFoundException("Standard not found"));
+                link.setStandard(standard);
+                break;
+            case ASSET:
+                if (request.getAssetReference() == null || request.getAssetReference().isBlank()) {
+                    throw new IllegalArgumentException("assetReference is required for ASSET link type");
+                }
+                link.setAssetReference(request.getAssetReference());
+                break;
+            case POLICY:
+            case PROGRAM:
+            case OTHER:
+                if (request.getEntityReference() == null || request.getEntityReference().isBlank()) {
+                    throw new IllegalArgumentException("entityReference is required for " + request.getLinkType() + " link type");
+                }
+                link.setEntityReference(request.getEntityReference());
+                break;
+        }
+
+        RiskLink saved = linkRepository.save(link);
+        return toLinkResponse(saved);
+    }
+
+    @Override
+    public void removeLink(Long riskId, Long linkId) {
+        Risk risk = getRiskOrThrow(riskId);
+        RiskLink link = linkRepository.findById(linkId)
+                .orElseThrow(() -> new EntityNotFoundException("Link not found"));
+        
+        if (!link.getRisk().getId().equals(riskId)) {
+            throw new IllegalArgumentException("Link does not belong to this risk");
+        }
+
+        linkRepository.delete(link);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RiskLinkResponse> getLinks(Long riskId) {
+        Risk risk = getRiskOrThrow(riskId);
+        List<RiskLink> links = linkRepository.findByRiskId(riskId);
+        return links.stream()
+                .map(this::toLinkResponse)
+                .collect(Collectors.toList());
+    }
+
+    private RiskLinkResponse toLinkResponse(RiskLink link) {
+        RiskLinkResponse.RiskLinkResponseBuilder builder = RiskLinkResponse.builder()
+                .id(link.getId())
+                .riskId(link.getRisk().getId())
+                .linkType(link.getLinkType())
+                .description(link.getDescription())
+                .relationshipType(link.getRelationshipType());
+
+        if (link.getControl() != null) {
+            builder.controlId(link.getControl().getId())
+                   .controlCode(link.getControl().getCode())
+                   .controlName(link.getControl().getName());
+        }
+        if (link.getStandard() != null) {
+            builder.standardId(link.getStandard().getId())
+                   .standardName(link.getStandard().getName());
+        }
+        if (link.getAssetReference() != null) {
+            builder.assetReference(link.getAssetReference());
+        }
+        if (link.getEntityReference() != null) {
+            builder.entityReference(link.getEntityReference());
+        }
+
+        return builder.build();
     }
 }

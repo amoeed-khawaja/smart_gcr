@@ -2,6 +2,7 @@ package com.smartgrc.backend.app.risk.dto;
 
 import com.smartgrc.backend.app.risk.entity.RiskStatus;
 import com.smartgrc.backend.app.risk.entity.RiskType;
+import com.smartgrc.backend.app.risk.entity.TreatmentType;
 import lombok.Builder;
 import lombok.Data;
 
@@ -30,7 +31,22 @@ public class RiskResponse {
     private String ownerName;
     private String reviewerName;
 
+    // UC-R1: Enhanced fields
+    private String scenario;
+    private String cause;
+    private String consequence;
+    private String relatedAssets;
+    private TreatmentType treatmentType;
+    private LocalDate nextReviewDate;
+    private Integer reviewFrequencyMonths;
+    private Integer riskAppetiteThreshold;
+
     private String treatmentPlan;
     private LocalDate treatmentDueDate;
     private String treatmentStatus; // or TreatmentStatus enum name as String
+
+    // UC-R2: Close/Archive fields
+    private String closeRationale;
+    private Boolean isArchived;
+    private LocalDate archivedDate;
 }
