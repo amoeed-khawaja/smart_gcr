@@ -66,4 +66,30 @@ public class ProgramController {
         programService.deleteProgram(id);
         return ResponseEntity.noContent().build();
     }
+
+    // ---------------------------------------------------------------------
+    // STANDARD MAPPING (UC-P1, UC-P4)
+    // ---------------------------------------------------------------------
+    @PostMapping("/{programId}/standards/{standardId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<ProgramResponse> addStandardToProgram(
+            @PathVariable Long programId,
+            @PathVariable Long standardId) {
+        return ResponseEntity.ok(programService.addStandardToProgram(programId, standardId));
+    }
+
+    @DeleteMapping("/{programId}/standards/{standardId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<ProgramResponse> removeStandardFromProgram(
+            @PathVariable Long programId,
+            @PathVariable Long standardId) {
+        return ResponseEntity.ok(programService.removeStandardFromProgram(programId, standardId));
+    }
+
+    @GetMapping("/{programId}/standards")
+    public ResponseEntity<List<ProgramResponse.ProgramStandardSummary>> getProgramStandards(
+            @PathVariable Long programId) {
+        ProgramResponse program = programService.getProgram(programId);
+        return ResponseEntity.ok(program.getStandards());
+    }
 }
