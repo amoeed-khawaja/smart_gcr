@@ -1,7 +1,7 @@
 package com.smartgrc.backend.app.program.controller;
 
-import com.smartgrc.backend.app.program.dto.ProgramRequest;
-import com.smartgrc.backend.app.program.dto.ProgramResponse;
+import com.smartgrc.backend.app.program.dto.*;
+import com.smartgrc.backend.app.program.service.CrossMappingService;
 import com.smartgrc.backend.app.program.service.ProgramService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +18,7 @@ import java.util.List;
 public class ProgramController {
 
     private final ProgramService programService;
+    private final CrossMappingService crossMappingService;
 
     // ---------------------------------------------------------------------
     // CREATE
@@ -91,5 +92,59 @@ public class ProgramController {
             @PathVariable Long programId) {
         ProgramResponse program = programService.getProgram(programId);
         return ResponseEntity.ok(program.getStandards());
+    }
+
+    // ---------------------------------------------------------------------
+    // CROSS-MAPPING (UC-P4)
+    // ---------------------------------------------------------------------
+    @PostMapping("/{programId}/cross-mappings")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<CrossMappingResponse> createCrossMapping(
+            @PathVariable Long programId,
+            @RequestBody CrossMappingRequest request) {
+        CrossMappingResponse created = crossMappingService.createCrossMapping(programId, request);
+        return ResponseEntity
+                .created(URI.create("/api/programs/" + programId + "/cross-mappings/" + created.getId()))
+                .body(created);
+    }
+
+    @PutMapping("/{programId}/cross-mappings/{mappingId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<CrossMappingResponse> updateCrossMapping(
+            @PathVariable Long programId,
+            @PathVariable Long mappingId,
+            @RequestBody CrossMappingRequest request) {
+        return ResponseEntity.ok(crossMappingService.updateCrossMapping(programId, mappingId, request));
+    }
+
+    @DeleteMapping("/{programId}/cross-mappings/{mappingId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<Void> deleteCrossMapping(
+            @PathVariable Long programId,
+            @PathVariable Long mappingId) {
+        crossMappingService.deleteCrossMapping(programId, mappingId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{programId}/cross-mappings")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<List<CrossMappingResponse>> getCrossMappings(
+            @PathVariable Long programId) {
+        return ResponseEntity.ok(crossMappingService.getCrossMappingsByProgram(programId));
+    }
+
+    @GetMapping("/{programId}/cross-mappings/overlaps")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<List<CrossMappingResponse>> findOverlappingRequirements(
+            @PathVariable Long programId) {
+        return ResponseEntity.ok(crossMappingService.findOverlappingRequirements(programId));
+    }
+
+    @GetMapping("/{programId}/cross-mappings/requirement/{requirementId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<List<CrossMappingResponse>> getCrossMappingsByRequirement(
+            @PathVariable Long programId,
+            @PathVariable Long requirementId) {
+        return ResponseEntity.ok(crossMappingService.getCrossMappingsByRequirement(programId, requirementId));
     }
 }

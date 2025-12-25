@@ -144,6 +144,63 @@ public class ControlDataSeeder implements CommandLineRunner {
                 .evidenceLinks("Jira:AC-Review-2025Q1, SharePoint:/ISMS/Reviews/AccessReviewLogs.xlsx")
                 .build());
 
+        // UC-C1: Additional Controls with different statuses and mappings
+        Control ctrlNet01 = Control.builder()
+                .code("CTRL-NET-01")
+                .name("Network Firewall Configuration")
+                .description("Firewall rules configured to restrict unauthorized network access")
+                .type(ControlEnums.ControlType.TECHNICAL)
+                .category(ControlEnums.ControlCategory.PREVENTIVE)
+                .enforcement(ControlEnums.EnforcementCategory.MANDATORY)
+                .status(ControlEnums.ControlStatus.ACTIVE)
+                .frequency(ControlEnums.ControlFrequency.CONTINUOUS)
+                .owner(admin)
+                .build();
+        ctrlNet01 = controlRepository.save(ctrlNet01);
+        ctrlNet01.computeEffectiveness();
+        controlRepository.save(ctrlNet01);
+
+        // Control in DRAFT status
+        Control ctrlSec01 = Control.builder()
+                .code("CTRL-SEC-01")
+                .name("Security Awareness Training")
+                .description("Quarterly security awareness training for all employees")
+                .type(ControlEnums.ControlType.ADMINISTRATIVE)
+                .category(ControlEnums.ControlCategory.PREVENTIVE)
+                .enforcement(ControlEnums.EnforcementCategory.MANDATORY)
+                .status(ControlEnums.ControlStatus.DRAFT)
+                .frequency(ControlEnums.ControlFrequency.QUARTERLY)
+                .owner(admin)
+                .build();
+        ctrlSec01 = controlRepository.save(ctrlSec01);
+        ctrlSec01.computeEffectiveness();
+        controlRepository.save(ctrlSec01);
+
+        // Deprecated control (preserves history) - UC-C1
+        Control ctrlLegacy = Control.builder()
+                .code("CTRL-LEGACY-01")
+                .name("Legacy Password Policy")
+                .description("Old password policy - replaced by CTRL-AC-01")
+                .type(ControlEnums.ControlType.ADMINISTRATIVE)
+                .category(ControlEnums.ControlCategory.PREVENTIVE)
+                .enforcement(ControlEnums.EnforcementCategory.MANDATORY)
+                .status(ControlEnums.ControlStatus.DEPRECATED)
+                .frequency(ControlEnums.ControlFrequency.ON_DEMAND)
+                .owner(admin)
+                .build();
+        ctrlLegacy = controlRepository.save(ctrlLegacy);
+        ctrlLegacy.computeEffectiveness();
+        controlRepository.save(ctrlLegacy);
+
+        // Map legacy control to requirement (existing mapping preserved even when deprecated)
+        if (reqA51 != null) {
+            mappingRepository.save(ControlStandardMapping.builder()
+                    .control(ctrlLegacy)
+                    .standardRequirement(reqA51)
+                    .program(null) // Can be mapped to program later via UI
+                    .build());
+        }
+
         System.out.println(">>> ControlDataSeeder: seeding completed.");
     }
 

@@ -150,6 +150,14 @@ public class ControlServiceImpl implements ControlService {
         Control control = controlRepository.findById(controlId)
                 .orElseThrow(() -> new EntityNotFoundException("Control not found: " + controlId));
 
+        // Business Rule: Deprecated controls cannot be newly mapped (UC-C1)
+        if (control.getStatus() == ControlEnums.ControlStatus.DEPRECATED) {
+            throw new IllegalArgumentException(
+                    "Cannot create new mappings for deprecated controls. " +
+                    "Deprecated controls preserve existing mappings but cannot accept new ones."
+            );
+        }
+
         Program program = null;
 
         if (request.getProgramId() != null) {
@@ -164,10 +172,16 @@ public class ControlServiceImpl implements ControlService {
 
             Long programId = (program != null ? program.getId() : null);
 
+            // Business Rule: Prevent duplicate mappings (UC-C1)
             if (programId != null &&
                     mappingRepository.existsByControlIdAndStandardRequirementIdAndProgramId(
                             controlId, req.getId(), programId)) {
-                continue; // skip duplicates
+                throw new IllegalArgumentException(
+                        String.format("A mapping already exists for control '%s' to requirement '%s' in program '%s'.",
+                                control.getCode() != null ? control.getCode() : control.getName(),
+                                req.getCode(),
+                                program.getName())
+                );
             }
 
             ControlStandardMapping mapping = ControlStandardMapping.builder()
@@ -214,6 +228,40 @@ public class ControlServiceImpl implements ControlService {
     }
 
     // --------------------------------------------------------------------
+    // LIFECYCLE MANAGEMENT (UC-C1)
+    // --------------------------------------------------------------------
+    @Override
+    @Transactional
+    public ControlResponse updateStatus(Long id, String status) {
+        Control control = controlRepository.findById(id)
+                .orElseThrow(() -> new EntityNotFoundException("Control not found: " + id));
+
+        try {
+            ControlEnums.ControlStatus newStatus = ControlEnums.ControlStatus.valueOf(status.toUpperCase());
+            
+            // Validate status transition
+            ControlEnums.ControlStatus currentStatus = control.getStatus();
+            if (currentStatus == ControlEnums.ControlStatus.DEPRECATED && 
+                newStatus != ControlEnums.ControlStatus.DEPRECATED) {
+                throw new IllegalArgumentException(
+                        "Cannot change status from DEPRECATED. Deprecated controls preserve history and cannot be reactivated."
+                );
+            }
+
+            control.setStatus(newStatus);
+            control.computeEffectiveness(); // Recalculate effectiveness based on new status
+            
+            Control saved = controlRepository.save(control);
+            return toResponse(saved);
+        } catch (IllegalArgumentException e) {
+            if (e.getMessage().contains("Cannot change status")) {
+                throw e;
+            }
+            throw new IllegalArgumentException("Invalid status: " + status + ". Valid values: DRAFT, ACTIVE, DEPRECATED");
+        }
+    }
+
+    // --------------------------------------------------------------------
     // DTO MAPPING
     // --------------------------------------------------------------------
     private ControlResponse toResponse(Control control) {
@@ -228,6 +276,7 @@ public class ControlServiceImpl implements ControlService {
                 .enforcement(control.getEnforcement())
                 .status(control.getStatus())
                 .frequency(control.getFrequency())
+                .workflowStatus(control.getWorkflowStatus()) // UC-C4
                 .ownerId(control.getOwner() != null ? control.getOwner().getId() : null)
                 .ownerName(control.getOwner() != null ? control.getOwner().getUsername() : null)
                 .createdAt(control.getCreatedAt())

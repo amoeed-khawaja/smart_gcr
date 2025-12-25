@@ -12,5 +12,7 @@ public interface StandardRepository extends JpaRepository<Standard, Long> {
 
     boolean existsByNameIgnoreCaseAndVersionIgnoreCase(String name, String version);
 
-    public Optional<Object> findByName(String s);
+    Optional<Standard> findByName(String name);
+    
+    Optional<Standard> findByCode(String code);
 }

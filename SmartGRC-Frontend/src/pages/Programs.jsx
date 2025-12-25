@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Search, FolderKanban, Eye, X, Link2, FileText, PlusCircle } from 'lucide-react'
+import { Plus, Edit, Trash2, Search, FolderKanban, Eye, X, Link2, FileText, PlusCircle, GitBranch, AlertCircle } from 'lucide-react'
 import { programAPI, standardAPI, userAPI } from '../services/api'
 import { useAuth } from '../contexts/AuthContext'
 
@@ -13,9 +13,14 @@ const Programs = () => {
   const [showModal, setShowModal] = useState(false)
   const [showStandardModal, setShowStandardModal] = useState(false)
   const [showRequirementModal, setShowRequirementModal] = useState(false)
+  const [showCrossMappingModal, setShowCrossMappingModal] = useState(false)
+  const [showOverlapsModal, setShowOverlapsModal] = useState(false)
   const [editingProgram, setEditingProgram] = useState(null)
   const [selectedProgram, setSelectedProgram] = useState(null)
   const [selectedStandard, setSelectedStandard] = useState(null)
+  const [crossMappings, setCrossMappings] = useState([])
+  const [overlappingRequirements, setOverlappingRequirements] = useState([])
+  const [activeTab, setActiveTab] = useState('standards') // 'standards' or 'crossMappings'
   const [searchTerm, setSearchTerm] = useState('')
   const [formData, setFormData] = useState({
     name: '',
@@ -124,9 +129,63 @@ const Programs = () => {
     try {
       const response = await programAPI.getById(program.id)
       setSelectedProgram(response.data)
+      setActiveTab('standards')
+      // Load cross-mappings for this program
+      try {
+        const crossMappingResponse = await programAPI.getCrossMappings(program.id)
+        setCrossMappings(crossMappingResponse.data || [])
+      } catch (err) {
+        console.error('Failed to load cross-mappings:', err)
+      }
     } catch (err) {
       console.error('Failed to load program details:', err)
       alert('Failed to load program details.')
+    }
+  }
+
+  const handleFindOverlaps = async () => {
+    if (!selectedProgram) return
+    try {
+      const response = await programAPI.findOverlappingRequirements(selectedProgram.id)
+      setOverlappingRequirements(response.data || [])
+      setShowOverlapsModal(true)
+    } catch (err) {
+      console.error('Failed to find overlapping requirements:', err)
+      alert('Failed to find overlapping requirements. Please try again.')
+    }
+  }
+
+  const handleCreateCrossMapping = async (sourceReqId, targetReqId, mappingType = 'EQUIVALENT', notes = '') => {
+    if (!selectedProgram) return
+    try {
+      await programAPI.createCrossMapping(selectedProgram.id, {
+        sourceRequirementId: sourceReqId,
+        targetRequirementId: targetReqId,
+        mappingType,
+        notes,
+      })
+      // Reload cross-mappings
+      const response = await programAPI.getCrossMappings(selectedProgram.id)
+      setCrossMappings(response.data || [])
+      alert('Cross-mapping created successfully!')
+    } catch (err) {
+      console.error('Failed to create cross-mapping:', err)
+      const errorMsg = err.response?.data?.message || err.message || 'Failed to create cross-mapping.'
+      alert(errorMsg)
+    }
+  }
+
+  const handleDeleteCrossMapping = async (mappingId) => {
+    if (!selectedProgram) return
+    if (!window.confirm('Are you sure you want to remove this cross-mapping?')) return
+    try {
+      await programAPI.deleteCrossMapping(selectedProgram.id, mappingId)
+      // Reload cross-mappings
+      const response = await programAPI.getCrossMappings(selectedProgram.id)
+      setCrossMappings(response.data || [])
+    } catch (err) {
+      console.error('Failed to delete cross-mapping:', err)
+      alert('Failed to delete cross-mapping. Please try again.')
     }
   }
 
@@ -463,9 +522,36 @@ const Programs = () => {
                 </div>
               </div>
 
+              {/* Tabs */}
+              <div className="border-b border-gray-200">
+                <div className="flex gap-4">
+                  <button
+                    onClick={() => setActiveTab('standards')}
+                    className={`px-4 py-2 text-sm font-medium border-b-2 ${
+                      activeTab === 'standards'
+                        ? 'border-primary-600 text-primary-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    Standards
+                  </button>
+                  <button
+                    onClick={() => setActiveTab('crossMappings')}
+                    className={`px-4 py-2 text-sm font-medium border-b-2 ${
+                      activeTab === 'crossMappings'
+                        ? 'border-primary-600 text-primary-600'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                    }`}
+                  >
+                    Cross-Mappings
+                  </button>
+                </div>
+              </div>
+
               {/* Standards Section */}
+              {activeTab === 'standards' && (
               <div>
-                <div className="flex justify-between items-center mb-4">
+                <div className="flex justify-between items-center mb-4 mt-4">
                   <h4 className="font-semibold text-gray-900">Standards</h4>
                   <button
                     onClick={() => setShowStandardModal(true)}
@@ -548,6 +634,89 @@ const Programs = () => {
                   </div>
                 )}
               </div>
+              )}
+
+              {/* Cross-Mappings Section */}
+              {activeTab === 'crossMappings' && (
+              <div className="mt-4">
+                <div className="flex justify-between items-center mb-4">
+                  <h4 className="font-semibold text-gray-900">Cross-Mappings</h4>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={handleFindOverlaps}
+                      className="flex items-center gap-2 text-sm bg-blue-600 text-white px-3 py-1.5 rounded-lg hover:bg-blue-700"
+                    >
+                      <AlertCircle size={16} />
+                      Find Overlaps
+                    </button>
+                    <button
+                      onClick={() => setShowCrossMappingModal(true)}
+                      className="flex items-center gap-2 text-sm bg-primary-600 text-white px-3 py-1.5 rounded-lg hover:bg-primary-700"
+                    >
+                      <GitBranch size={16} />
+                      Create Mapping
+                    </button>
+                  </div>
+                </div>
+                {crossMappings.length > 0 ? (
+                  <div className="space-y-3 max-h-96 overflow-y-auto">
+                    {crossMappings.map((mapping) => (
+                      <div key={mapping.id} className="border border-gray-200 rounded-lg p-4">
+                        <div className="flex justify-between items-start">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-3 mb-2">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-sm">
+                                    {mapping.sourceRequirement?.code || 'N/A'}
+                                  </span>
+                                  <span className="text-gray-400">→</span>
+                                  <span className="font-medium text-sm">
+                                    {mapping.targetRequirement?.code || 'N/A'}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-gray-500 mt-1">
+                                  {mapping.sourceRequirement?.standardName} → {mapping.targetRequirement?.standardName}
+                                </p>
+                              </div>
+                              {mapping.mappingType && (
+                                <span className={`px-2 py-1 text-xs rounded ${
+                                  mapping.mappingType === 'EQUIVALENT' ? 'bg-green-100 text-green-700' :
+                                  mapping.mappingType === 'SIMILAR' ? 'bg-blue-100 text-blue-700' :
+                                  'bg-gray-100 text-gray-700'
+                                }`}>
+                                  {mapping.mappingType}
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-sm text-gray-700">
+                              <p className="font-medium">{mapping.sourceRequirement?.title}</p>
+                              <p className="text-xs text-gray-500 mt-1">→ {mapping.targetRequirement?.title}</p>
+                            </div>
+                            {mapping.notes && (
+                              <p className="text-xs text-gray-600 mt-2 italic">{mapping.notes}</p>
+                            )}
+                          </div>
+                          <button
+                            onClick={() => handleDeleteCrossMapping(mapping.id)}
+                            className="text-red-600 hover:text-red-900 ml-4"
+                            title="Remove Mapping"
+                          >
+                            <X size={18} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-8 text-gray-500 border border-gray-200 rounded-lg">
+                    <GitBranch className="mx-auto mb-2 text-gray-400" size={32} />
+                    <p>No cross-mappings yet.</p>
+                    <p className="text-sm mt-1">Click "Find Overlaps" to discover similar requirements, or create a mapping manually.</p>
+                  </div>
+                )}
+              </div>
+              )}
             </div>
           </div>
         </div>
@@ -716,7 +885,296 @@ const Programs = () => {
           </div>
         </div>
       )}
+
+      {/* Overlapping Requirements Modal */}
+      {showOverlapsModal && selectedProgram && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">Overlapping Requirements</h2>
+              <button
+                onClick={() => setShowOverlapsModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-gray-600 mb-4">
+                The following requirements from different standards appear to be similar. You can create cross-mappings to link them.
+              </p>
+              {overlappingRequirements.length > 0 ? (
+                <div className="space-y-3">
+                  {overlappingRequirements.map((suggestion, idx) => (
+                    <div key={idx} className="border border-gray-200 rounded-lg p-4">
+                      <div className="flex justify-between items-start">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div>
+                              <span className="font-medium text-sm">
+                                {suggestion.sourceRequirement?.code} ({suggestion.sourceRequirement?.standardName})
+                              </span>
+                              <span className="text-gray-400 mx-2">→</span>
+                              <span className="font-medium text-sm">
+                                {suggestion.targetRequirement?.code} ({suggestion.targetRequirement?.standardName})
+                              </span>
+                            </div>
+                            {suggestion.mappingType && (
+                              <span className="px-2 py-1 text-xs bg-blue-100 text-blue-700 rounded">
+                                {suggestion.mappingType}
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm text-gray-700 mb-1">
+                            <strong>{suggestion.sourceRequirement?.title}</strong>
+                          </p>
+                          <p className="text-sm text-gray-600">
+                            → <strong>{suggestion.targetRequirement?.title}</strong>
+                          </p>
+                          {suggestion.notes && (
+                            <p className="text-xs text-gray-500 mt-1">{suggestion.notes}</p>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => {
+                            handleCreateCrossMapping(
+                              suggestion.sourceRequirement?.id,
+                              suggestion.targetRequirement?.id,
+                              suggestion.mappingType,
+                              suggestion.notes
+                            )
+                            setShowOverlapsModal(false)
+                          }}
+                          className="ml-4 px-3 py-1.5 text-sm bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                        >
+                          Create Mapping
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-gray-500 border border-gray-200 rounded-lg">
+                  <p>No overlapping requirements found.</p>
+                  <p className="text-sm mt-1">This may mean requirements are already mapped or standards don't have similar requirements.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Create Cross-Mapping Modal */}
+      {showCrossMappingModal && selectedProgram && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">Create Cross-Mapping</h2>
+              <button
+                onClick={() => setShowCrossMappingModal(false)}
+                className="text-gray-400 hover:text-gray-600 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-6">
+              <p className="text-sm text-gray-600 mb-4">
+                Select two requirements from different standards to create a cross-mapping.
+              </p>
+              {selectedProgram.standards && selectedProgram.standards.length >= 2 ? (
+                <CreateCrossMappingForm
+                  program={selectedProgram}
+                  standards={standards}
+                  onCreate={(sourceReqId, targetReqId, mappingType, notes) => {
+                    handleCreateCrossMapping(sourceReqId, targetReqId, mappingType, notes)
+                    setShowCrossMappingModal(false)
+                  }}
+                />
+              ) : (
+                <div className="text-center py-8 text-gray-500 border border-gray-200 rounded-lg">
+                  <p>You need at least 2 standards in this program to create cross-mappings.</p>
+                  <p className="text-sm mt-1">Please add more standards first.</p>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
+  )
+}
+
+// Helper component for creating cross-mappings
+const CreateCrossMappingForm = ({ program, standards, onCreate }) => {
+  const [sourceStandardId, setSourceStandardId] = useState('')
+  const [targetStandardId, setTargetStandardId] = useState('')
+  const [sourceRequirementId, setSourceRequirementId] = useState('')
+  const [targetRequirementId, setTargetRequirementId] = useState('')
+  const [mappingType, setMappingType] = useState('EQUIVALENT')
+  const [notes, setNotes] = useState('')
+  const [sourceRequirements, setSourceRequirements] = useState([])
+  const [targetRequirements, setTargetRequirements] = useState([])
+
+  useEffect(() => {
+    if (sourceStandardId) {
+      const standard = standards.find(s => s.id === parseInt(sourceStandardId))
+      if (standard && standard.requirements) {
+        setSourceRequirements(standard.requirements)
+      } else {
+        // Load standard details
+        standardAPI.getById(sourceStandardId).then(response => {
+          setSourceRequirements(response.data.requirements || [])
+        }).catch(err => {
+          console.error('Failed to load standard:', err)
+          setSourceRequirements([])
+        })
+      }
+    } else {
+      setSourceRequirements([])
+    }
+  }, [sourceStandardId, standards])
+
+  useEffect(() => {
+    if (targetStandardId) {
+      const standard = standards.find(s => s.id === parseInt(targetStandardId))
+      if (standard && standard.requirements) {
+        setTargetRequirements(standard.requirements)
+      } else {
+        // Load standard details
+        standardAPI.getById(targetStandardId).then(response => {
+          setTargetRequirements(response.data.requirements || [])
+        }).catch(err => {
+          console.error('Failed to load standard:', err)
+          setTargetRequirements([])
+        })
+      }
+    } else {
+      setTargetRequirements([])
+    }
+  }, [targetStandardId, standards])
+
+  const handleSubmit = (e) => {
+    e.preventDefault()
+    if (sourceRequirementId && targetRequirementId && sourceRequirementId !== targetRequirementId) {
+      onCreate(sourceRequirementId, targetRequirementId, mappingType, notes)
+    } else {
+      alert('Please select two different requirements.')
+    }
+  }
+
+  const programStandards = program.standards || []
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Source Standard</label>
+          <select
+            value={sourceStandardId}
+            onChange={(e) => {
+              setSourceStandardId(e.target.value)
+              setSourceRequirementId('')
+            }}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+          >
+            <option value="">Select standard...</option>
+            {programStandards.map(standard => (
+              <option key={standard.id} value={standard.id}>{standard.name}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Target Standard</label>
+          <select
+            value={targetStandardId}
+            onChange={(e) => {
+              setTargetStandardId(e.target.value)
+              setTargetRequirementId('')
+            }}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+          >
+            <option value="">Select standard...</option>
+            {programStandards.filter(s => s.id !== parseInt(sourceStandardId)).map(standard => (
+              <option key={standard.id} value={standard.id}>{standard.name}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Source Requirement</label>
+          <select
+            value={sourceRequirementId}
+            onChange={(e) => setSourceRequirementId(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+            disabled={!sourceStandardId}
+          >
+            <option value="">Select requirement...</option>
+            {sourceRequirements.map(req => (
+              <option key={req.id} value={req.id}>{req.code} - {req.title}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">Target Requirement</label>
+          <select
+            value={targetRequirementId}
+            onChange={(e) => setTargetRequirementId(e.target.value)}
+            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+            required
+            disabled={!targetStandardId}
+          >
+            <option value="">Select requirement...</option>
+            {targetRequirements.map(req => (
+              <option key={req.id} value={req.id}>{req.code} - {req.title}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Mapping Type</label>
+        <select
+          value={mappingType}
+          onChange={(e) => setMappingType(e.target.value)}
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+        >
+          <option value="EQUIVALENT">Equivalent</option>
+          <option value="SIMILAR">Similar</option>
+          <option value="RELATED">Related</option>
+          <option value="SUBSET">Subset</option>
+          <option value="SUPERSET">Superset</option>
+        </select>
+      </div>
+      <div>
+        <label className="block text-sm font-medium text-gray-700 mb-2">Notes (Optional)</label>
+        <textarea
+          value={notes}
+          onChange={(e) => setNotes(e.target.value)}
+          rows="3"
+          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+          placeholder="Add any notes about this mapping..."
+        />
+      </div>
+      <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+        <button
+          type="button"
+          onClick={() => {/* Close handled by parent */}}
+          className="px-4 py-2 text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={!sourceRequirementId || !targetRequirementId || sourceRequirementId === targetRequirementId}
+          className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+        >
+          Create Mapping
+        </button>
+      </div>
+    </form>
   )
 }
 

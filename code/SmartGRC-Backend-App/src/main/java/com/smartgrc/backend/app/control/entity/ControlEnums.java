@@ -40,4 +40,14 @@ public class ControlEnums {
         IN_PLACE,
         RETIRED
     }
+
+    // UC-C4: Workflow status for controls
+    public enum ControlWorkflowStatus {
+        DRAFT,
+        PENDING_APPROVAL,
+        APPROVED,
+        REJECTED,
+        CHANGES_REQUESTED,
+        ACTIVE // Approved and active
+    }
 }

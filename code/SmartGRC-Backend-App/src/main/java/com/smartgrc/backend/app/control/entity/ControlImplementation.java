@@ -46,6 +46,11 @@ public class ControlImplementation {
     @Column(length = 50)
     private ImplementationStatus status;
 
+    // UC-C4: Workflow status for approval process
+    @Enumerated(EnumType.STRING)
+    @Column(name = "workflow_status", length = 50)
+    private ControlEnums.ControlWorkflowStatus workflowStatus = ControlEnums.ControlWorkflowStatus.DRAFT;
+
     @Column(length = 2000)
     private String evidenceLinks; // URLs / file references, comma-separated or JSON later
 

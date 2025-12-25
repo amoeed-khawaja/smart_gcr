@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Plus, Edit, Trash2, Search, FileText, Eye, CheckCircle, XCircle, Settings } from 'lucide-react'
+import { Plus, Edit, Trash2, Search, FileText, Eye, CheckCircle, XCircle, Settings, Upload, AlertCircle } from 'lucide-react'
 import { standardAPI } from '../services/api'
 
 const StandardsManagement = () => {
@@ -8,6 +8,7 @@ const StandardsManagement = () => {
   const [error, setError] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [showRequirementModal, setShowRequirementModal] = useState(false)
+  const [showImportModal, setShowImportModal] = useState(false)
   const [editingStandard, setEditingStandard] = useState(null)
   const [editingRequirement, setEditingRequirement] = useState(null)
   const [selectedStandard, setSelectedStandard] = useState(null)
@@ -28,6 +29,29 @@ const StandardsManagement = () => {
     description: '',
     category: '',
   })
+  // Import state (UC-P3)
+  const [importFile, setImportFile] = useState(null)
+  const [importFieldMapping, setImportFieldMapping] = useState({
+    standardName: '',
+    standardCode: '',
+    standardType: '',
+    standardVersion: '',
+    standardSource: '',
+    standardDescription: '',
+    requirementCode: '',
+    requirementTitle: '',
+    requirementDescription: '',
+    requirementCategory: '',
+  })
+  const [importOptions, setImportOptions] = useState({
+    skipDuplicates: true,
+    createStandardIfNotExists: true,
+    createControls: false,
+  })
+  const [importValidation, setImportValidation] = useState(null)
+  const [importResult, setImportResult] = useState(null)
+  const [importLoading, setImportLoading] = useState(false)
+  const [importStep, setImportStep] = useState('upload') // upload, mapping, validate, execute
 
   useEffect(() => {
     loadStandards()
@@ -194,6 +218,120 @@ const StandardsManagement = () => {
     setShowModal(true)
   }
 
+  // Import handlers (UC-P3)
+  const handleFileSelect = (e) => {
+    const file = e.target.files[0]
+    if (file) {
+      setImportFile(file)
+      setImportStep('mapping')
+      // Auto-detect columns if CSV
+      if (file.name.endsWith('.csv')) {
+        // Read first line to detect columns
+        const reader = new FileReader()
+        reader.onload = (event) => {
+          const text = event.target.result
+          const lines = text.split('\n')
+          if (lines.length > 0) {
+            const headers = lines[0].split(',').map(h => h.trim().replace(/"/g, ''))
+            autoMapFields(headers)
+          }
+        }
+        reader.readAsText(file)
+      }
+    }
+  }
+
+  const autoMapFields = (headers) => {
+    const mapping = { ...importFieldMapping }
+    headers.forEach(header => {
+      const lower = header.toLowerCase()
+      if (lower.includes('standard') && lower.includes('name')) mapping.standardName = header
+      else if (lower.includes('standard') && lower.includes('code')) mapping.standardCode = header
+      else if (lower.includes('requirement') && lower.includes('code')) mapping.requirementCode = header
+      else if (lower.includes('requirement') && (lower.includes('title') || lower.includes('name'))) mapping.requirementTitle = header
+      else if (lower.includes('requirement') && lower.includes('description')) mapping.requirementDescription = header
+      else if (lower.includes('category')) mapping.requirementCategory = header
+    })
+    setImportFieldMapping(mapping)
+  }
+
+  const handleValidateImport = async () => {
+    if (!importFile) {
+      alert('Please select a file first')
+      return
+    }
+    try {
+      setImportLoading(true)
+      const response = await standardAPI.validateImport(importFile, importFieldMapping)
+      setImportValidation(response.data)
+      setImportStep('validate')
+      
+      // Update field mapping with suggestions if available
+      if (response.data.suggestedMapping) {
+        setImportFieldMapping({ ...importFieldMapping, ...response.data.suggestedMapping })
+      }
+    } catch (err) {
+      console.error('Failed to validate import:', err)
+      alert('Failed to validate import. Please check the file format.')
+    } finally {
+      setImportLoading(false)
+    }
+  }
+
+  const handleExecuteImport = async (dryRun = false) => {
+    if (!importFile) {
+      alert('Please select a file first')
+      return
+    }
+    try {
+      setImportLoading(true)
+      const response = await standardAPI.executeImport(importFile, {
+        dryRun,
+        description: `Import from ${importFile.name}`,
+        fieldMapping: importFieldMapping,
+        importOptions: importOptions,
+      })
+      setImportResult(response.data)
+      setImportStep('execute')
+      
+      if (!dryRun) {
+        // Reload standards after successful import
+        setTimeout(() => {
+          loadStandards()
+        }, 1000)
+      }
+    } catch (err) {
+      console.error('Failed to execute import:', err)
+      alert('Failed to execute import. Please try again.')
+    } finally {
+      setImportLoading(false)
+    }
+  }
+
+  const resetImport = () => {
+    setImportFile(null)
+    setImportFieldMapping({
+      standardName: '',
+      standardCode: '',
+      standardType: '',
+      standardVersion: '',
+      standardSource: '',
+      standardDescription: '',
+      requirementCode: '',
+      requirementTitle: '',
+      requirementDescription: '',
+      requirementCategory: '',
+    })
+    setImportValidation(null)
+    setImportResult(null)
+    setImportStep('upload')
+  }
+
+  const openImportModal = () => {
+    resetImport()
+    setShowImportModal(true)
+  }
+
   const closeModal = () => {
     setShowModal(false)
     setEditingStandard(null)
@@ -227,13 +365,22 @@ const StandardsManagement = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-bold text-gray-900">Standards & Frameworks Management</h1>
-        <button
-          onClick={openCreateModal}
-          className="flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700"
-        >
-          <Plus size={20} />
-          New Standard
-        </button>
+        <div className="flex gap-2">
+          <button
+            onClick={openImportModal}
+            className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700"
+          >
+            <Upload size={20} />
+            Import
+          </button>
+          <button
+            onClick={openCreateModal}
+            className="flex items-center gap-2 bg-primary-600 text-white px-4 py-2 rounded-lg hover:bg-primary-700"
+          >
+            <Plus size={20} />
+            New Standard
+          </button>
+        </div>
       </div>
 
       {error && (
@@ -696,6 +843,289 @@ const StandardsManagement = () => {
                         <p className="text-sm text-gray-900">{req.title}</p>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Import Modal (UC-P3) */}
+      {showImportModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-gray-200 flex justify-between items-center">
+              <h2 className="text-xl font-bold text-gray-900">Import Standards & Requirements</h2>
+              <button
+                onClick={() => {
+                  setShowImportModal(false)
+                  resetImport()
+                }}
+                className="text-gray-400 hover:text-gray-600 text-2xl"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="p-6 space-y-6">
+              {/* Step 1: Upload */}
+              {importStep === 'upload' && (
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-2">Select CSV File</label>
+                    <input
+                      type="file"
+                      accept=".csv"
+                      onChange={handleFileSelect}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500"
+                    />
+                    <p className="text-xs text-gray-500 mt-1">
+                      Upload a CSV file with standards and requirements. Expected columns: Standard Name, Standard Code, Requirement Code, Requirement Title, etc.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Field Mapping */}
+              {importStep === 'mapping' && importFile && (
+                <div className="space-y-4">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                    <p className="text-sm text-blue-800">
+                      <strong>File:</strong> {importFile.name}
+                    </p>
+                  </div>
+                  
+                  <div>
+                    <h3 className="font-semibold text-gray-900 mb-3">Field Mapping</h3>
+                    <p className="text-sm text-gray-600 mb-4">Map CSV columns to standard fields:</p>
+                    
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Standard Name</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.standardName}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, standardName: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Standard Code</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.standardCode}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, standardCode: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Requirement Code *</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.requirementCode}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, requirementCode: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Requirement Title *</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.requirementTitle}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, requirementTitle: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                          required
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Requirement Description</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.requirementDescription}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, requirementDescription: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">Requirement Category</label>
+                        <input
+                          type="text"
+                          value={importFieldMapping.requirementCategory}
+                          onChange={(e) => setImportFieldMapping({ ...importFieldMapping, requirementCategory: e.target.value })}
+                          className="w-full px-2 py-1.5 text-sm border border-gray-300 rounded focus:ring-2 focus:ring-primary-500"
+                          placeholder="Column name"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+                      <label className="flex items-center gap-2 text-sm text-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={importOptions.skipDuplicates}
+                          onChange={(e) => setImportOptions({ ...importOptions, skipDuplicates: e.target.checked })}
+                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        />
+                        Skip duplicate requirement codes
+                      </label>
+                      <label className="flex items-center gap-2 text-sm text-gray-700 mt-2">
+                        <input
+                          type="checkbox"
+                          checked={importOptions.createStandardIfNotExists}
+                          onChange={(e) => setImportOptions({ ...importOptions, createStandardIfNotExists: e.target.checked })}
+                          className="rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                        />
+                        Create standard if it doesn't exist
+                      </label>
+                    </div>
+
+                    <div className="flex gap-2 mt-4">
+                      <button
+                        onClick={handleValidateImport}
+                        disabled={!importFieldMapping.requirementCode || !importFieldMapping.requirementTitle || importLoading}
+                        className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                      >
+                        {importLoading ? 'Validating...' : 'Validate Import'}
+                      </button>
+                      <button
+                        onClick={() => setImportStep('upload')}
+                        className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                      >
+                        Back
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 3: Validation Results */}
+              {importStep === 'validate' && importValidation && (
+                <div className="space-y-4">
+                  <div className={`p-4 rounded-lg ${importValidation.isValid ? 'bg-green-50 border border-green-200' : 'bg-yellow-50 border border-yellow-200'}`}>
+                    <div className="flex items-center gap-2 mb-2">
+                      {importValidation.isValid ? (
+                        <CheckCircle className="text-green-600" size={20} />
+                      ) : (
+                        <AlertCircle className="text-yellow-600" size={20} />
+                      )}
+                      <h3 className="font-semibold text-gray-900">
+                        {importValidation.isValid ? 'Validation Passed' : 'Validation Issues Found'}
+                      </h3>
+                    </div>
+                    <p className="text-sm text-gray-700">
+                      Total Rows: {importValidation.totalRows} | 
+                      Valid: {importValidation.validRows} | 
+                      Invalid: {importValidation.invalidRows}
+                    </p>
+                  </div>
+
+                  {importValidation.errors && importValidation.errors.length > 0 && (
+                    <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
+                      <div className="p-3 bg-gray-50 border-b border-gray-200">
+                        <h4 className="font-medium text-sm text-gray-900">Validation Errors</h4>
+                      </div>
+                      <div className="divide-y divide-gray-200">
+                        {importValidation.errors.map((error, idx) => (
+                          <div key={idx} className="p-3 text-sm">
+                            <span className="font-medium text-red-600">Row {error.rowNumber}:</span>
+                            <span className="text-gray-700 ml-2">{error.message}</span>
+                            {error.column && (
+                              <span className="text-gray-500 ml-2">(Column: {error.column})</span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleExecuteImport(true)}
+                      disabled={importLoading}
+                      className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:bg-gray-300"
+                    >
+                      {importLoading ? 'Running...' : 'Dry Run Import'}
+                    </button>
+                    <button
+                      onClick={() => handleExecuteImport(false)}
+                      disabled={!importValidation.isValid || importLoading}
+                      className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                    >
+                      {importLoading ? 'Importing...' : 'Execute Import'}
+                    </button>
+                    <button
+                      onClick={() => setImportStep('mapping')}
+                      className="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300"
+                    >
+                      Back to Mapping
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Step 4: Import Results */}
+              {importStep === 'execute' && importResult && (
+                <div className="space-y-4">
+                  <div className={`p-4 rounded-lg ${
+                    importResult.status === 'COMPLETED' ? 'bg-green-50 border border-green-200' : 
+                    importResult.status === 'FAILED' ? 'bg-red-50 border border-red-200' : 
+                    'bg-blue-50 border border-blue-200'
+                  }`}>
+                    <div className="flex items-center gap-2 mb-2">
+                      {importResult.status === 'COMPLETED' && <CheckCircle className="text-green-600" size={20} />}
+                      {importResult.status === 'FAILED' && <AlertCircle className="text-red-600" size={20} />}
+                      <h3 className="font-semibold text-gray-900">Import {importResult.dryRun ? '(Dry Run)' : ''} - {importResult.status}</h3>
+                    </div>
+                    <p className="text-sm text-gray-700">
+                      Total: {importResult.totalRows} | 
+                      Successful: {importResult.successfulRows} | 
+                      Failed: {importResult.failedRows}
+                    </p>
+                  </div>
+
+                  {importResult.rows && importResult.rows.length > 0 && (
+                    <div className="max-h-64 overflow-y-auto border border-gray-200 rounded-lg">
+                      <div className="p-3 bg-gray-50 border-b border-gray-200">
+                        <h4 className="font-medium text-sm text-gray-900">Import Details</h4>
+                      </div>
+                      <div className="divide-y divide-gray-200">
+                        {importResult.rows.filter(r => r.status === 'FAILED' || r.status === 'INVALID').map((row, idx) => (
+                          <div key={idx} className="p-3 text-sm">
+                            <span className="font-medium text-red-600">Row {row.rowNumber}:</span>
+                            <span className="text-gray-700 ml-2">{row.errorMessage}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => {
+                        setShowImportModal(false)
+                        resetImport()
+                        loadStandards()
+                      }}
+                      className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700"
+                    >
+                      Close
+                    </button>
+                    {importResult.dryRun && (
+                      <button
+                        onClick={() => handleExecuteImport(false)}
+                        disabled={importLoading}
+                        className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:bg-gray-300"
+                      >
+                        {importLoading ? 'Importing...' : 'Execute Real Import'}
+                      </button>
+                    )}
                   </div>
                 </div>
               )}

@@ -99,6 +99,17 @@ export const riskAPI = {
   addLink: (id, data) => api.post(`/risks/${id}/links`, data),
   removeLink: (riskId, linkId) => api.delete(`/risks/${riskId}/links/${linkId}`),
   getLinks: (id) => api.get(`/risks/${id}/links`),
+  // UC-R3: Risk Assessment
+  recordInherentAssessment: (riskId, likelihood, impact, notes, assessedById) => 
+    api.post(`/risks/assessments/${riskId}/inherent`, null, { 
+      params: { likelihood, impact, notes, assessedById } 
+    }),
+  getAssessmentHistory: (riskId, type) => 
+    api.get(`/risks/assessments/${riskId}/history`, { params: { type } }),
+  getActiveMatrixConfig: () => api.get('/risks/assessments/matrix-config/active'),
+  createMatrixConfig: (config) => api.post('/risks/assessments/matrix-config', config),
+  updateMatrixConfig: (id, config) => api.put(`/risks/assessments/matrix-config/${id}`, config),
+  setActiveMatrixConfig: (id) => api.post(`/risks/assessments/matrix-config/${id}/activate`),
 }
 
 export const policyAPI = {

@@ -153,6 +153,8 @@ public class RiskServiceImpl implements RiskService {
         computeInherentScore(risk);
         computeResidualScore(risk);
 
+        // UC-R3: Note: Assessment history is now tracked via RiskAssessmentService.recordInherentAssessment()
+        // This method updates the risk directly for backward compatibility
         return toResponse(riskRepository.save(risk));
     }
 

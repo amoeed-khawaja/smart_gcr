@@ -1,6 +1,7 @@
 package com.smartgrc.backend.app.control.dto;
 
 import com.smartgrc.backend.app.control.entity.ControlEnums.ImplementationStatus;
+import com.smartgrc.backend.app.control.entity.ControlEnums.ControlWorkflowStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -30,6 +31,10 @@ public class ControlImplementationResponse {
     private String ownerName;
 
     private ImplementationStatus status;
+    
+    // UC-C4: Workflow status for approval process
+    private ControlWorkflowStatus workflowStatus;
+    
     private String evidenceLinks;
 
     private Instant createdAt;

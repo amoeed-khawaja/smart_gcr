@@ -4,6 +4,7 @@ import com.smartgrc.backend.app.control.entity.ControlEnums.ControlCategory;
 import com.smartgrc.backend.app.control.entity.ControlEnums.ControlFrequency;
 import com.smartgrc.backend.app.control.entity.ControlEnums.ControlStatus;
 import com.smartgrc.backend.app.control.entity.ControlEnums.ControlType;
+import com.smartgrc.backend.app.control.entity.ControlEnums.ControlWorkflowStatus;
 import com.smartgrc.backend.app.control.entity.ControlEnums.EnforcementCategory;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -33,6 +34,9 @@ public class ControlResponse {
     private EnforcementCategory enforcement;
     private ControlStatus status;
     private ControlFrequency frequency;
+    
+    // UC-C4: Workflow status for approval process
+    private ControlWorkflowStatus workflowStatus;
 
     private Long ownerId;
     private String ownerName;

@@ -40,6 +40,11 @@ public class Control extends BaseAuditEntity {
     @Enumerated(EnumType.STRING)
     private ControlStatus status;
 
+    // UC-C4: Workflow status for approval process
+    @Enumerated(EnumType.STRING)
+    @Column(name = "workflow_status", length = 50)
+    private ControlEnums.ControlWorkflowStatus workflowStatus = ControlEnums.ControlWorkflowStatus.DRAFT;
+
     @Enumerated(EnumType.STRING)
     private ControlFrequency frequency;
 
@@ -98,6 +103,10 @@ public class Control extends BaseAuditEntity {
     )
     private Set<ComplianceRequirement> complianceRequirements = new HashSet<>();
 
+    /**
+     * Computes effectiveness score based on control status, frequency, and implementation status (UC-C2).
+     * Business Rule: Implementation status affects effectiveness (planned ≠ fully effective).
+     */
     public void computeEffectiveness() {
         if (this.frequency == null || this.status == null) {
             this.effectivenessScore = null;
@@ -139,6 +148,48 @@ public class Control extends BaseAuditEntity {
                 break;
             default:
                 break;
+        }
+
+        // UC-C2: Implementation status affects effectiveness
+        if (this.implementations != null && !this.implementations.isEmpty()) {
+            long inPlaceCount = this.implementations.stream()
+                    .filter(impl -> impl.getStatus() != null && 
+                            impl.getStatus().name().equals("IN_PLACE"))
+                    .count();
+            long plannedCount = this.implementations.stream()
+                    .filter(impl -> impl.getStatus() != null && 
+                            impl.getStatus().name().equals("PLANNED"))
+                    .count();
+            long inProgressCount = this.implementations.stream()
+                    .filter(impl -> impl.getStatus() != null && 
+                            impl.getStatus().name().equals("IN_PROGRESS"))
+                    .count();
+            long retiredCount = this.implementations.stream()
+                    .filter(impl -> impl.getStatus() != null && 
+                            impl.getStatus().name().equals("RETIRED"))
+                    .count();
+            
+            int totalImpls = this.implementations.size();
+            
+            // If all implementations are IN_PLACE, boost effectiveness
+            if (inPlaceCount == totalImpls && totalImpls > 0) {
+                base += 5; // Small boost for fully implemented
+            }
+            // If there are PLANNED implementations, reduce effectiveness (not fully effective)
+            else if (plannedCount > 0) {
+                base -= (int) (plannedCount * 10.0 / totalImpls); // Reduce by 10 points per planned implementation
+            }
+            // If there are IN_PROGRESS implementations, slight reduction
+            else if (inProgressCount > 0 && inPlaceCount == 0) {
+                base -= (int) (inProgressCount * 5.0 / totalImpls); // Reduce by 5 points per in-progress
+            }
+            // If all implementations are RETIRED, significant reduction
+            if (retiredCount == totalImpls && totalImpls > 0) {
+                base -= 15;
+            }
+        } else {
+            // No implementations = control is not actually implemented, reduce effectiveness
+            base -= 15;
         }
 
         if (base < 0) {

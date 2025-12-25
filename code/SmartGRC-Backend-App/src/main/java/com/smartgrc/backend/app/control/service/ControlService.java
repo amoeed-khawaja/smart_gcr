@@ -21,4 +21,7 @@ public interface ControlService {
     ControlResponse removeMapping(Long controlId, Long mappingId);
 
     List<ControlImplementationResponse> getImplementations(Long controlId);
+
+    // Lifecycle Management (UC-C1)
+    ControlResponse updateStatus(Long id, String status);
 }

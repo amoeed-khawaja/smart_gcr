@@ -14,4 +14,7 @@ public interface ControlImplementationService {
     ControlImplementationResponse updateImplementation(Long controlId, Long implId, ControlImplementationRequest request);
 
     void deleteImplementation(Long controlId, Long implId);
+
+    // UC-C3: Explicit retire functionality
+    ControlImplementationResponse retireImplementation(Long controlId, Long implId, String reason);
 }
