@@ -18,7 +18,7 @@ const menuItems = [
   { path: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { path: '/programs', label: 'Program', icon: FolderKanban },
   { path: '/standards', label: 'Standards', icon: BookOpen },
-  { path: '/programs', label: 'Organization', icon: Building2 },
+  { path: '/organization', label: 'Organization', icon: Building2 },
   { path: '/asset-management', label: 'Asset Management', icon: Server },
   { path: '/control-catalog', label: 'Control Catalog', icon: Shield },
   { path: '/risk-management', label: 'Risk Management', icon: AlertTriangle },

@@ -6,6 +6,7 @@ import Dashboard from './pages/Dashboard'
 import Layout from './components/Layout'
 import Programs from './pages/Programs'
 import StandardsManagement from './pages/StandardsManagement'
+import Organization from './pages/Organization'
 import RiskManagement from './pages/RiskManagement'
 import ComplianceManagement from './pages/ComplianceManagement'
 import PolicyManagement from './pages/PolicyManagement'
@@ -26,6 +27,7 @@ function App() {
             <Route path="dashboard" element={<Dashboard />} />
             <Route path="programs" element={<Programs />} />
             <Route path="standards" element={<StandardsManagement />} />
+            <Route path="organization" element={<Organization />} />
             <Route path="risk-management" element={<RiskManagement />} />
             <Route path="compliance-management" element={<ComplianceManagement />} />
             <Route path="policy-management" element={<PolicyManagement />} />

@@ -56,13 +56,30 @@ const IncidentManagement = () => {
 
   const handleEdit = (incident) => {
     setEditingIncident(incident)
+    
+    // Fix datetime parsing: handle both full datetime and date-only formats
+    let occurrenceDateTime = ''
+    if (incident.occurrenceDateTime) {
+      const parts = incident.occurrenceDateTime.split('T')
+      if (parts.length === 2 && parts[1]) {
+        // Full datetime: "2025-12-25T14:30:00" -> "2025-12-25T14:30"
+        occurrenceDateTime = parts[0] + 'T' + parts[1].substring(0, 5)
+      } else if (parts.length === 1) {
+        // Date only: "2025-12-25" -> "2025-12-25T00:00"
+        occurrenceDateTime = parts[0] + 'T00:00'
+      } else {
+        // Fallback: use as-is if format is unexpected
+        occurrenceDateTime = incident.occurrenceDateTime
+      }
+    }
+    
     setFormData({
       title: incident.title || '',
       description: incident.description || '',
       type: incident.type || 'SECURITY',
       severity: incident.severity || 'LOW',
       status: incident.status || 'NEW',
-      occurrenceDateTime: incident.occurrenceDateTime ? incident.occurrenceDateTime.split('T')[0] + 'T' + incident.occurrenceDateTime.split('T')[1]?.substring(0, 5) : '',
+      occurrenceDateTime: occurrenceDateTime,
     })
     setShowModal(true)
   }
