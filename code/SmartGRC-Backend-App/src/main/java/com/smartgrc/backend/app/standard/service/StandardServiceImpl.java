@@ -87,6 +87,11 @@ public class StandardServiceImpl implements StandardService {
             standard.setDescription(request.getDescription());
         }
 
+        // Handle active status (for activate/deactivate workflow)
+        if (request.isActive() != standard.isActive()) {
+            standard.setActive(request.isActive());
+        }
+
         Standard saved = standardRepository.save(standard);
         return toResponse(saved);
     }
@@ -139,6 +144,16 @@ public class StandardServiceImpl implements StandardService {
                 .orElseThrow(() ->
                         new EntityNotFoundException("Standard not found with id: " + standardId));
 
+        // Business Rule: Unique requirement codes per standard (UC-P2)
+        if (request.getCode() != null && !request.getCode().isBlank()) {
+            if (standardRequirementRepository.existsByStandardIdAndCodeIgnoreCase(standardId, request.getCode())) {
+                throw new IllegalArgumentException(
+                        "Requirement with code '" + request.getCode() + "' already exists in this standard. " +
+                        "Requirement codes must be unique within a standard."
+                );
+            }
+        }
+
         StandardRequirement requirement = StandardRequirement.builder()
                 .code(request.getCode())
                 .title(request.getTitle())
@@ -158,6 +173,7 @@ public class StandardServiceImpl implements StandardService {
     }
 
 
+    @Override
     public StandardResponse updateRequirement(Long standardId,
                                               Long requirementId,
                                               StandardRequirementRequest request) {
@@ -168,6 +184,16 @@ public class StandardServiceImpl implements StandardService {
 
         if (!requirement.getStandard().getId().equals(standardId)) {
             throw new IllegalArgumentException("Requirement does not belong to the given standard");
+        }
+
+        // Business Rule: Unique requirement codes per standard (UC-P2)
+        if (request.getCode() != null && !request.getCode().isBlank() && !request.getCode().equals(requirement.getCode())) {
+            if (standardRequirementRepository.existsByStandardIdAndCodeIgnoreCase(standardId, request.getCode())) {
+                throw new IllegalArgumentException(
+                        "Requirement with code '" + request.getCode() + "' already exists in this standard. " +
+                        "Requirement codes must be unique within a standard."
+                );
+            }
         }
 
         if (request.getCode() != null) {

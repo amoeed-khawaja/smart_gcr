@@ -24,6 +24,8 @@ public interface StandardService {
 
     StandardResponse addRequirement(Long standardId, StandardRequirementRequest request);
 
+    StandardResponse updateRequirement(Long standardId, Long requirementId, StandardRequirementRequest request);
+
     StandardResponse removeRequirement(Long standardId, Long requirementId);
 
     @Transactional(readOnly = true)

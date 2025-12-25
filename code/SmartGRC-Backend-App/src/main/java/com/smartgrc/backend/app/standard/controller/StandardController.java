@@ -60,10 +60,34 @@ public class StandardController {
         return ResponseEntity.ok(standardService.addRequirement(standardId, request));
     }
 
+    @PutMapping("/{standardId}/requirements/{requirementId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<StandardResponse> updateRequirement(@PathVariable Long standardId,
+                                                              @PathVariable Long requirementId,
+                                                              @RequestBody StandardRequirementRequest request) {
+        return ResponseEntity.ok(standardService.updateRequirement(standardId, requirementId, request));
+    }
+
     @DeleteMapping("/{standardId}/requirements/{requirementId}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
     public ResponseEntity<StandardResponse> removeRequirement(@PathVariable Long standardId,
                                                               @PathVariable Long requirementId) {
         return ResponseEntity.ok(standardService.removeRequirement(standardId, requirementId));
     }
-}
+
+    // Activate/Publish Standard (UC-P2)
+    @PostMapping("/{id}/activate")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN', 'COMPLIANCE_OFFICER')")
+    public ResponseEntity<StandardResponse> activateStandard(@PathVariable Long id) {
+        StandardRequest request = new StandardRequest();
+        request.setActive(true);
+        return ResponseEntity.ok(standardService.updateStandard(id, request));
+    }
+
+    @PostMapping("/{id}/deactivate")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'GRC_ADMIN')")
+    public ResponseEntity<StandardResponse> deactivateStandardEndpoint(@PathVariable Long id) {
+        standardService.deactivateStandard(id);
+        StandardResponse response = standardService.getStandard(id);
+        return ResponseEntity.ok(response);
+    }
