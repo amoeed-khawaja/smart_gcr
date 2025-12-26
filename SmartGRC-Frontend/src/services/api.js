@@ -170,6 +170,43 @@ export const policyAPI = {
   getVersion: (id, versionNumber) => api.get(`/policies/${id}/versions/${versionNumber}`),
   workflowAction: (data) => api.post('/policies/workflow/action', data),
   getWorkflowHistory: (id) => api.get(`/policies/workflow/history?policyId=${id}`),
+  
+  // UC-Y1: Policy Lifecycle & User Acknowledgement
+  submitForApproval: (versionId) => api.post(`/policies/versions/${versionId}/submit-for-approval`),
+  publishPolicy: (data) => api.post('/policies/publish', data),
+  acknowledgePolicy: (versionId, data) => api.post(`/policies/versions/${versionId}/acknowledge`, data),
+  getPolicyAcknowledgements: (versionId) => api.get(`/policies/versions/${versionId}/acknowledgements`),
+  getUserAcknowledgements: (userId) => api.get(`/policies/users/${userId}/acknowledgements`),
+  getOverdueAcknowledgements: () => api.get('/policies/acknowledgements/overdue'),
+  sendAcknowledgementReminders: () => api.post('/policies/acknowledgements/send-reminders'),
+  retirePolicy: (policyId, reason) => api.post(`/policies/${policyId}/retire`, null, { params: { reason } }),
+  
+  // UC-Y2: Versioning & Change History
+  createNewVersion: (policyId, data) => api.post(`/policies/${policyId}/versions`, data),
+  getVersionDiff: (fromVersionId, toVersionId) => api.get(`/policies/versions/${fromVersionId}/diff/${toVersionId}`),
+  getVersionHistory: (policyId) => api.get(`/policies/${policyId}/versions`),
+  archiveOldVersion: (versionId) => api.post(`/policies/versions/${versionId}/archive`),
+  
+  // UC-Y3: Policy Review & Approval Workflow
+  createOrUpdateReviewSchedule: (policyId, data) => api.post(`/policies/${policyId}/review-schedule`, data),
+  getReviewSchedule: (policyId) => api.get(`/policies/${policyId}/review-schedule`),
+  getPoliciesDueForReview: () => api.get('/policies/reviews/due'),
+  submitReview: (policyId, data) => api.post(`/policies/${policyId}/submit-review`, data),
+  makeApprovalDecision: (versionId, data) => api.post(`/policies/versions/${versionId}/approval`, data),
+  getApprovalHistory: (versionId) => api.get(`/policies/versions/${versionId}/approval-history`),
+  getPendingApprovals: (approverId) => api.get(`/policies/approvals/pending/${approverId}`),
+  
+  // UC-Y4: Publish Policies to End Users
+  createAudienceRule: (versionId, data) => api.post(`/policies/versions/${versionId}/audience-rules`, data),
+  updateAudienceRule: (ruleId, data) => api.put(`/policies/audience-rules/${ruleId}`, data),
+  deleteAudienceRule: (ruleId) => api.delete(`/policies/audience-rules/${ruleId}`),
+  getAudienceRules: (versionId) => api.get(`/policies/versions/${versionId}/audience-rules`),
+  getPublishedPoliciesForUser: (userId) => api.get(`/policies/users/${userId}/published`),
+  unpublishPolicy: (versionId) => api.post(`/policies/versions/${versionId}/unpublish`),
+  
+  // UC-Y5: Policy Acknowledgement / Awareness
+  getPoliciesRequiringAcknowledgement: (userId) => api.get(`/policies/users/${userId}/requiring-acknowledgement`),
+  getAcknowledgementStatus: (versionId, userId) => api.get(`/policies/versions/${versionId}/acknowledgement-status/${userId}`),
 }
 
 export const auditAPI = {
@@ -186,6 +223,80 @@ export const auditAPI = {
   addFindingEvidence: (findingId, data) => api.post(`/audits/findings/${findingId}/evidence`, data),
   updateFindingEvidence: (findingId, evidenceId, data) => api.put(`/audits/findings/${findingId}/evidence/${evidenceId}`, data),
   deleteFindingEvidence: (findingId, evidenceId) => api.delete(`/audits/findings/${findingId}/evidence/${evidenceId}`),
+  
+  // UC-U1: Lock/Unlock Audit
+  lockAudit: (id) => api.post(`/audits/${id}/lock`),
+  unlockAudit: (id) => api.post(`/audits/${id}/unlock`),
+  
+  // UC-U1: Audit Control Management
+  addControlToAudit: (auditId, controlId, testObjective) => 
+    api.post(`/audits/${auditId}/controls/${controlId}`, null, { params: { testObjective } }),
+  removeControlFromAudit: (auditId, controlId) => 
+    api.delete(`/audits/${auditId}/controls/${controlId}`),
+  getAuditControls: (auditId) => api.get(`/audits/${auditId}/controls`),
+  
+  // UC-U2: Audit Engagement Management
+  createEngagement: (data) => api.post('/audits/engagements', data),
+  updateEngagement: (id, data) => api.put(`/audits/engagements/${id}`, data),
+  getEngagement: (id) => api.get(`/audits/engagements/${id}`),
+  getAllEngagements: () => api.get('/audits/engagements'),
+  deleteEngagement: (id) => api.delete(`/audits/engagements/${id}`),
+  
+  // UC-U3: Audit Test Management
+  createTest: (auditControlId, data) => api.post(`/audits/controls/${auditControlId}/tests`, data),
+  updateTest: (testId, data) => api.put(`/audits/tests/${testId}`, data),
+  deleteTest: (testId) => api.delete(`/audits/tests/${testId}`),
+  getTestsByAuditControl: (auditControlId) => api.get(`/audits/controls/${auditControlId}/tests`),
+  getTestsByAudit: (auditId) => api.get(`/audits/${auditId}/tests`),
+  
+  // UC-U4: Action Item Management
+  createActionItem: (findingId, data) => api.post(`/audits/findings/${findingId}/actions`, data),
+  updateActionItem: (actionId, data) => api.put(`/audits/actions/${actionId}`, data),
+  updateActionStatus: (actionId, status, progressPercentage, notes) => 
+    api.put(`/audits/actions/${actionId}/status`, null, { 
+      params: { status, progressPercentage, notes } 
+    }),
+  verifyActionItem: (actionId) => api.post(`/audits/actions/${actionId}/verify`),
+  deleteActionItem: (actionId) => api.delete(`/audits/actions/${actionId}`),
+  getActionItemsByFinding: (findingId) => api.get(`/audits/findings/${findingId}/actions`),
+  getActionItemsByAudit: (auditId) => api.get(`/audits/${auditId}/actions`),
+  getOverdueActionItems: () => api.get('/audits/actions/overdue'),
+  getActionStatusHistory: (actionId) => api.get(`/audits/actions/${actionId}/status-history`),
+  
+  // UC-U5: Audit Report Generation
+  generateReport: (auditId, data) => api.post(`/audits/${auditId}/reports`, data),
+  getReport: (reportId) => api.get(`/audits/reports/${reportId}`),
+  getReportsByAudit: (auditId) => api.get(`/audits/${auditId}/reports`),
+  publishReport: (reportId) => api.post(`/audits/reports/${reportId}/publish`),
+  downloadReportArtifact: (reportId) => api.get(`/audits/reports/${reportId}/download`, { responseType: 'blob' }),
+  
+  // UC-U1: Scope Change Approval Workflow
+  requestScopeChange: (auditId, data) => api.post(`/audits/${auditId}/scope-changes`, data),
+  approveScopeChange: (scopeChangeId, data) => api.post(`/audits/scope-changes/${scopeChangeId}/approve`, data),
+  getScopeChanges: (auditId) => api.get(`/audits/${auditId}/scope-changes`),
+  getPendingScopeChanges: (approverId) => api.get(`/audits/scope-changes/pending`, { params: { approverId } }),
+  
+  // UC-U1: Reopen Audit Functionality
+  reopenAudit: (id, reason) => api.post(`/audits/${id}/reopen`, null, { params: { reason } }),
+  
+  // UC-U3: Evidence Validation
+  validateEvidence: (evidenceId, fileSize, fileType, fileName) => 
+    api.post(`/audits/evidence/${evidenceId}/validate`, null, { 
+      params: { fileSize, fileType, fileName } 
+    }),
+  
+  // UC-U4: Automated Overdue Alerts
+  generateOverdueAlerts: () => api.post('/audits/actions/alerts/generate'),
+  getActionItemAlerts: (actionItemId) => api.get(`/audits/actions/${actionItemId}/alerts`),
+  acknowledgeAlert: (alertId) => api.post(`/audits/alerts/${alertId}/acknowledge`),
+  resolveAlert: (alertId, resolutionNotes) => 
+    api.post(`/audits/alerts/${alertId}/resolve`, null, { params: { resolutionNotes } }),
+  
+  // UC-U5: Report Template Customization
+  createReportTemplate: (data) => api.post('/audits/report-templates', data),
+  updateReportTemplate: (templateId, data) => api.put(`/audits/report-templates/${templateId}`, data),
+  getReportTemplates: (reportType) => api.get('/audits/report-templates', { params: { reportType } }),
+  getDefaultTemplate: (reportType) => api.get('/audits/report-templates/default', { params: { reportType } }),
 }
 
 export const incidentAPI = {
@@ -198,6 +309,25 @@ export const incidentAPI = {
   createTask: (id, data) => api.post(`/incidents/${id}/tasks`, data),
   updateTask: (incidentId, taskId, data) => api.put(`/incidents/${incidentId}/tasks/${taskId}`, data),
   deleteTask: (incidentId, taskId) => api.delete(`/incidents/${incidentId}/tasks/${taskId}`),
+  
+  // UC-I2: Incident Workflow & Status
+  updateStatus: (id, data) => api.post(`/incidents/${id}/status`, data),
+  getStatusHistory: (id) => api.get(`/incidents/${id}/status-history`),
+  reopenIncident: (id, reason) => api.post(`/incidents/${id}/reopen`, null, { params: { reason } }),
+  
+  // UC-I3: Root Cause & Lessons Learned
+  createRootCauseRecord: (id, data) => api.post(`/incidents/${id}/root-cause`, data),
+  updateRootCauseRecord: (recordId, data) => api.put(`/incidents/root-cause/${recordId}`, data),
+  getRootCauseRecord: (id) => api.get(`/incidents/${id}/root-cause`),
+  createLessonLearned: (id, data) => api.post(`/incidents/${id}/lessons-learned`, data),
+  updateLessonLearned: (lessonId, data) => api.put(`/incidents/lessons-learned/${lessonId}`, data),
+  deleteLessonLearned: (lessonId) => api.delete(`/incidents/lessons-learned/${lessonId}`),
+  getLessonsLearned: (id) => api.get(`/incidents/${id}/lessons-learned`),
+  
+  // UC-I4: Exceptions Lifecycle with Incident Context
+  linkExceptionToIncident: (id, data) => api.post(`/incidents/${id}/exceptions`, data),
+  unlinkExceptionFromIncident: (linkId) => api.delete(`/incidents/exceptions/${linkId}`),
+  getIncidentExceptions: (id) => api.get(`/incidents/${id}/exceptions`),
 }
 
 export const programAPI = {
@@ -293,6 +423,56 @@ export const controlAPI = {
   getCurrentImplementationApproval: (controlId, implId) => api.get(`/controls/${controlId}/implementations/${implId}/approvals/current`),
   // Lifecycle Management (UC-C1)
   updateStatus: (id, status) => api.patch(`/controls/${id}/status`, null, { params: { status } }),
+}
+
+export const assetAPI = {
+  // UC-S1: Asset Classifications
+  getAllClassifications: () => api.get('/assets/classifications'),
+  getClassification: (id) => api.get(`/assets/classifications/${id}`),
+  createClassification: (data) => api.post('/assets/classifications', data),
+  updateClassification: (id, data) => api.put(`/assets/classifications/${id}`, data),
+  deleteClassification: (id) => api.delete(`/assets/classifications/${id}`),
+  
+  // UC-S1: Assets
+  getAll: () => api.get('/assets'),
+  getById: (id) => api.get(`/assets/${id}`),
+  create: (data) => api.post('/assets', data),
+  update: (id, data) => api.put(`/assets/${id}`, data),
+  delete: (id) => api.delete(`/assets/${id}`),
+  search: (q) => api.get('/assets/search', { params: { q } }),
+  getByOwner: (ownerId) => api.get(`/assets/owner/${ownerId}`),
+  getByClassification: (classificationId) => api.get(`/assets/classification/${classificationId}`),
+  getByBusinessUnit: (businessUnit) => api.get(`/assets/business-unit/${businessUnit}`),
+  retireAsset: (id, reason) => api.post(`/assets/${id}/retire`, null, { params: { reason } }),
+  
+  // UC-S2: Data Flows
+  getAllDataFlows: () => api.get('/assets/data-flows'),
+  getDataFlow: (id) => api.get(`/assets/data-flows/${id}`),
+  createDataFlow: (data) => api.post('/assets/data-flows', data),
+  updateDataFlow: (id, data) => api.put(`/assets/data-flows/${id}`, data),
+  deleteDataFlow: (id) => api.delete(`/assets/data-flows/${id}`),
+  searchDataFlows: (q) => api.get('/assets/data-flows/search', { params: { q } }),
+  getDataFlowsRequiringReview: () => api.get('/assets/data-flows/requiring-review'),
+  
+  // UC-S2: Data Flow Nodes
+  getNodesByFlow: (dataFlowId) => api.get(`/assets/data-flows/${dataFlowId}/nodes`),
+  addNodeToFlow: (dataFlowId, data) => api.post(`/assets/data-flows/${dataFlowId}/nodes`, data),
+  updateNode: (nodeId, data) => api.put(`/assets/data-flows/nodes/${nodeId}`, data),
+  deleteNode: (nodeId) => api.delete(`/assets/data-flows/nodes/${nodeId}`),
+  
+  // UC-S2: Processors
+  getProcessorsByFlow: (dataFlowId) => api.get(`/assets/data-flows/${dataFlowId}/processors`),
+  addProcessorToFlow: (dataFlowId, data) => api.post(`/assets/data-flows/${dataFlowId}/processors`, data),
+  updateProcessor: (processorId, data) => api.put(`/assets/data-flows/processors/${processorId}`, data),
+  deleteProcessor: (processorId) => api.delete(`/assets/data-flows/processors/${processorId}`),
+  
+  // UC-S3: Asset Links
+  getLinksByAsset: (assetId) => api.get(`/assets/${assetId}/links`),
+  getLinksByEntity: (linkType, linkedEntityId) => api.get('/assets/links', { params: { linkType, linkedEntityId } }),
+  getLinksByAssetAndType: (assetId, linkType) => api.get(`/assets/${assetId}/links/${linkType}`),
+  createAssetLink: (data) => api.post('/assets/links', data),
+  updateAssetLink: (id, data) => api.put(`/assets/links/${id}`, data),
+  deleteAssetLink: (id) => api.delete(`/assets/links/${id}`),
 }
 
 export const assessmentAPI = {
