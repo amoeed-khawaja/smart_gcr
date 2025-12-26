@@ -9,9 +9,16 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreatePolicyVersionRequest {
+    private String code;
+    private String title;
+    private String description;
     private String content;
+    private String attachmentPaths;
     private String changeSummary;
     private String createdByUsername;
     private LocalDate effectiveFrom;
     private LocalDate effectiveTo;
+    private Boolean requiresAcknowledgement;
+    private Integer acknowledgementDeadlineDays;
+    private Boolean minorChange;
 }

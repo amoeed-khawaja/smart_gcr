@@ -14,6 +14,8 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.util.Optional;
+
 @Component
 @RequiredArgsConstructor
 @Order(4) // after users & standards & controls
@@ -44,17 +46,24 @@ public class DataInitializer implements CommandLineRunner {
 
         System.out.println(">>> DataInitializer: seeding Policy Categories and a sample Policy...");
 
-        PolicyCategory isCategory = new PolicyCategory(
-                "Information Security 1",
-                "All ISO 27001 / ISMS related policies"
-        );
-        PolicyCategory hrCategory = new PolicyCategory(
-                "Human Resources",
-                "Policies related to employees, HR, and conduct"
-        );
+        // Check if categories already exist to avoid duplicates
+        PolicyCategory isCategory = policyCategoryRepository.findByName("Information Security 1")
+                .orElse(new PolicyCategory(
+                        "Information Security 1",
+                        "All ISO 27001 / ISMS related policies"
+                ));
+        PolicyCategory hrCategory = policyCategoryRepository.findByName("Human Resources")
+                .orElse(new PolicyCategory(
+                        "Human Resources",
+                        "Policies related to employees, HR, and conduct"
+                ));
 
-        isCategory = policyCategoryRepository.save(isCategory);
-        hrCategory = policyCategoryRepository.save(hrCategory);
+        if (isCategory.getId() == null) {
+            isCategory = policyCategoryRepository.save(isCategory);
+        }
+        if (hrCategory.getId() == null) {
+            hrCategory = policyCategoryRepository.save(hrCategory);
+        }
 
         Policy isPolicy = new Policy(
                 "IT_SEC_001",

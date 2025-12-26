@@ -12,6 +12,10 @@ import {
   AlertCircle,
   Settings,
   BookOpen,
+  ClipboardCheck,
+  Bug,
+  Upload,
+  Link as LinkIcon,
 } from 'lucide-react'
 
 const menuItems = [
@@ -23,8 +27,13 @@ const menuItems = [
   { path: '/control-catalog', label: 'Control Catalog', icon: Shield },
   { path: '/risk-management', label: 'Risk Management', icon: AlertTriangle },
   { path: '/compliance-management', label: 'Compliance Management', icon: FileCheck },
+  { path: '/audit-management', label: 'Audit Management', icon: ClipboardCheck },
   { path: '/policy-management', label: 'Security Operations', icon: FileText },
-  { path: '/system', label: 'System', icon: Settings },
+  { path: '/incident-management', label: 'Incident Management', icon: Bug },
+  { path: '/project-management', label: 'Project Management', icon: FolderKanban },
+  { path: '/import-export', label: 'Import/Export', icon: Upload },
+  { path: '/integrations', label: 'Integrations', icon: LinkIcon },
+  { path: '/system-settings', label: 'System Settings', icon: Settings },
 ]
 
 const Sidebar = () => {

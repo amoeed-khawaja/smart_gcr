@@ -503,5 +503,116 @@ export const controlAssessmentAPI = {
     api.put(`/assessments/controls/${assessmentId}/items/${itemId}`, data),
 }
 
+export const projectAPI = {
+  // UC-J1: Projects
+  getAll: () => api.get('/projects'),
+  getById: (id) => api.get(`/projects/${id}`),
+  create: (data) => api.post('/projects', data),
+  update: (id, data) => api.put(`/projects/${id}`, data),
+  delete: (id) => api.delete(`/projects/${id}`),
+  search: (q) => api.get('/projects/search', { params: { q } }),
+  getByOwner: (ownerId) => api.get(`/projects/owner/${ownerId}`),
+  getByStatus: (status) => api.get(`/projects/status/${status}`),
+  getOverdue: () => api.get('/projects/overdue'),
+  getTemplates: () => api.get('/projects/templates'),
+  createFromTemplate: (templateId, data) => api.post(`/projects/templates/${templateId}/create`, data),
+  
+  // UC-J1: Project Links
+  getLinksByProject: (projectId) => api.get(`/projects/${projectId}/links`),
+  getLinksByEntity: (linkType, linkedEntityId) => api.get('/projects/links', { params: { linkType, linkedEntityId } }),
+  createLink: (projectId, data) => api.post(`/projects/${projectId}/links`, data),
+  updateLink: (id, data) => api.put(`/projects/links/${id}`, data),
+  deleteLink: (id) => api.delete(`/projects/links/${id}`),
+  
+  // UC-J2: Tasks
+  getTasksByProject: (projectId) => api.get(`/projects/${projectId}/tasks`),
+  getTasksByAssignee: (assigneeId) => api.get(`/projects/tasks/assignee/${assigneeId}`),
+  getOverdueTasks: () => api.get('/projects/tasks/overdue'),
+  getTasksByProjectAndStatus: (projectId, status) => api.get(`/projects/${projectId}/tasks/status/${status}`),
+  createTask: (projectId, data) => api.post(`/projects/${projectId}/tasks`, data),
+  updateTask: (taskId, data) => api.put(`/projects/tasks/${taskId}`, data),
+  updateTaskStatus: (taskId, data) => api.put(`/projects/tasks/${taskId}/status`, data),
+  deleteTask: (taskId) => api.delete(`/projects/tasks/${taskId}`),
+  getTaskStatusHistory: (taskId) => api.get(`/projects/tasks/${taskId}/status-history`),
+  
+  // UC-J2: Milestones
+  getMilestonesByProject: (projectId) => api.get(`/projects/${projectId}/milestones`),
+  createMilestone: (projectId, data) => api.post(`/projects/${projectId}/milestones`, data),
+  updateMilestone: (milestoneId, data) => api.put(`/projects/milestones/${milestoneId}`, data),
+  completeMilestone: (milestoneId) => api.post(`/projects/milestones/${milestoneId}/complete`),
+  deleteMilestone: (milestoneId) => api.delete(`/projects/milestones/${milestoneId}`),
+}
+
+// UC-D1: Dashboard Layouts & Widgets
+export const dashboardLayoutAPI = {
+  getAllLayouts: () => api.get('/dashboard/layouts'),
+  getLayout: (id) => api.get(`/dashboard/layouts/${id}`),
+  getLayoutForRole: (roleName) => api.get(`/dashboard/layouts/role/${roleName}`),
+  createLayout: (data) => api.post('/dashboard/layouts', data),
+  updateLayout: (id, data) => api.put(`/dashboard/layouts/${id}`, data),
+  deleteLayout: (id) => api.delete(`/dashboard/layouts/${id}`),
+  getAllWidgets: () => api.get('/dashboard/layouts/widgets'),
+  getWidget: (id) => api.get(`/dashboard/layouts/widgets/${id}`),
+  createWidget: (data) => api.post('/dashboard/layouts/widgets', data),
+  updateWidget: (id, data) => api.put(`/dashboard/layouts/widgets/${id}`, data),
+  deleteWidget: (id) => api.delete(`/dashboard/layouts/widgets/${id}`),
+  getKPIValues: (kpiNames) => api.get('/dashboard/layouts/kpis', { params: { kpiNames } }),
+  getKPIValue: (kpiName) => api.get(`/dashboard/layouts/kpis/${kpiName}`),
+}
+
+// UC-X1: Import/Export
+export const importExportAPI = {
+  createImportJob: (file, request) => {
+    const formData = new FormData()
+    formData.append('file', file)
+    formData.append('request', new Blob([JSON.stringify(request)], { type: 'application/json' }))
+    return api.post('/import-export/import', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    })
+  },
+  getImportJob: (id) => api.get(`/import-export/import/${id}`),
+  getAllImportJobs: () => api.get('/import-export/import'),
+  startImport: (id) => api.post(`/import-export/import/${id}/start`),
+  cancelImport: (id) => api.post(`/import-export/import/${id}/cancel`),
+  rollbackImport: (id) => api.post(`/import-export/import/${id}/rollback`),
+  getImportErrors: (id) => api.get(`/import-export/import/${id}/errors`),
+  exportData: (entityType, format = 'CSV') => api.get('/import-export/export', { params: { entityType, format } }),
+}
+
+// UC-X2: Integrations
+export const integrationAPI = {
+  getAll: () => api.get('/integrations'),
+  getById: (id) => api.get(`/integrations/${id}`),
+  create: (data) => api.post('/integrations', data),
+  update: (id, data) => api.put(`/integrations/${id}`, data),
+  delete: (id) => api.delete(`/integrations/${id}`),
+  activate: (id) => api.post(`/integrations/${id}/activate`),
+  deactivate: (id) => api.post(`/integrations/${id}/deactivate`),
+  createApiToken: (integrationId, data) => api.post(`/integrations/${integrationId}/tokens`, data),
+  updateApiToken: (tokenId, data) => api.put(`/integrations/tokens/${tokenId}`, data),
+  getApiTokens: (integrationId) => api.get(`/integrations/${integrationId}/tokens`),
+  deleteApiToken: (tokenId) => api.delete(`/integrations/tokens/${tokenId}`),
+  triggerSync: (integrationId, syncType, entityType) => 
+    api.post(`/integrations/${integrationId}/sync`, null, { params: { syncType, entityType } }),
+  getSyncJobs: (integrationId) => api.get(`/integrations/${integrationId}/sync-jobs`),
+  getSyncJob: (jobId) => api.get(`/integrations/sync-jobs/${jobId}`),
+  processWebhook: (integrationId, eventType, payload) => 
+    api.post(`/integrations/${integrationId}/webhooks`, payload, { params: { eventType } }),
+  getWebhookEvents: (integrationId) => api.get(`/integrations/${integrationId}/webhooks`),
+}
+
+// UC-Z1: System Settings
+export const systemSettingsAPI = {
+  getAll: () => api.get('/system/settings'),
+  getByKey: (key) => api.get(`/system/settings/${key}`),
+  getByCategory: (category) => api.get(`/system/settings/category/${category}`),
+  create: (data) => api.post('/system/settings', data),
+  update: (key, data) => api.put(`/system/settings/${key}`, data),
+  delete: (key) => api.delete(`/system/settings/${key}`),
+  getChangeLogs: (key) => api.get(`/system/settings/${key}/change-logs`),
+  getChangeLogsByDateRange: (fromDate, toDate) => 
+    api.get('/system/settings/change-logs', { params: { fromDate, toDate } }),
+}
+
 export default api
 

@@ -43,6 +43,26 @@ public class IncidentResponse {
 
     private List<IncidentTaskSummary> tasks;
 
+    // UC-I1: Enhanced fields
+    private String affectedAssets;
+    private String containmentActions;
+    private Boolean requiresRegulatoryNotification;
+    private LocalDateTime regulatoryNotificationDeadline;
+    private Boolean regulatoryNotificationSent;
+    private LocalDateTime regulatoryNotificationDate;
+    private Boolean requiresSignOff;
+    private Long signedOffById;
+    private String signedOffByUsername;
+    private LocalDateTime signedOffAt;
+    private Boolean isFalsePositive;
+    private Boolean isMajorIncident;
+    private Boolean escalatedToManagement;
+    private String priority;
+    private LocalDateTime occurrenceDateTime;
+    private String resolutionSummary;
+    private String rootCause;
+    private String postMortemSummary;
+
     private Instant createdAt;
     private Instant updatedAt;
 

@@ -77,7 +77,7 @@ public class AuditFinding extends BaseAuditEntity {
     private ComplianceRequirement complianceRequirement;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "policy_id")
+    @JoinColumn(name = "policy_id", nullable = true)
     private Policy policy;
 
     @ManyToOne(fetch = FetchType.LAZY)

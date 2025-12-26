@@ -41,4 +41,8 @@ public class AuditFindingRequest {
     private Long policyId;
     private Long riskId;
     private Long auditTestId; // UC-U3: Link to audit test
+
+    // UC-U1: Management review/sign-off for high severity
+    private Long reviewedById; // Management reviewer user ID
+    private String reviewComments; // Review comments
 }

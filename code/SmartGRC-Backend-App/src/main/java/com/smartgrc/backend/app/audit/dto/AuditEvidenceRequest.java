@@ -17,4 +17,9 @@ public class AuditEvidenceRequest {
     private LocalDate receivedDate;
 
     private Long providedByUserId;
+
+    // UC-U3: Evidence validation fields
+    private Long fileSize; // File size in bytes
+    private String fileType; // MIME type or file extension
+    private String fileName; // Original file name
 }

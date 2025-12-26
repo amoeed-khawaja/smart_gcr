@@ -101,4 +101,22 @@ public class Audit extends BaseAuditEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "locked_by_id")
     private User lockedBy; // Who locked the audit
+
+    // UC-U1: Reopen audit functionality
+    @Column(name = "is_reopened")
+    private Boolean isReopened = false; // Whether audit was reopened after closure
+
+    @Column(name = "reopened_at")
+    private java.time.Instant reopenedAt; // When audit was reopened
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "reopened_by_id")
+    private User reopenedBy; // Who reopened the audit
+
+    @Column(columnDefinition = "TEXT")
+    private String reopenReason; // Reason for reopening
+
+    // UC-U1: Scope change tracking
+    @OneToMany(mappedBy = "audit", cascade = CascadeType.ALL, orphanRemoval = true)
+    private Set<AuditScopeChange> scopeChanges = new HashSet<>();
 }

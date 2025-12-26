@@ -14,6 +14,9 @@ import AuditManagement from './pages/AuditManagement'
 import IncidentManagement from './pages/IncidentManagement'
 import ControlCatalog from './pages/ControlCatalog'
 import AssetManagement from './pages/AssetManagement'
+import ProjectManagement from './pages/ProjectManagement'
+import ImportExport from './pages/ImportExport'
+import Integrations from './pages/Integrations'
 import SystemSettings from './pages/SystemSettings'
 
 function App() {
@@ -35,7 +38,10 @@ function App() {
             <Route path="incident-management" element={<IncidentManagement />} />
             <Route path="control-catalog" element={<ControlCatalog />} />
             <Route path="asset-management" element={<AssetManagement />} />
-            <Route path="system" element={<SystemSettings />} />
+            <Route path="project-management" element={<ProjectManagement />} />
+            <Route path="import-export" element={<ImportExport />} />
+            <Route path="integrations" element={<Integrations />} />
+            <Route path="system-settings" element={<SystemSettings />} />
           </Route>
         </Routes>
       </Router>

@@ -102,4 +102,38 @@ public interface AuditService {
     List<AuditReportResponse> getReportsByAudit(Long auditId);
     void publishReport(Long reportId, Long currentUserId);
     byte[] downloadReportArtifact(Long reportId);
+
+    // ----------------------------------------------------------------------
+    // UC-U1: Scope Change Approval Workflow
+    // ----------------------------------------------------------------------
+    com.smartgrc.backend.app.audit.dto.AuditScopeChangeResponse requestScopeChange(Long auditId, com.smartgrc.backend.app.audit.dto.AuditScopeChangeRequest request, Long currentUserId);
+    com.smartgrc.backend.app.audit.dto.AuditScopeChangeResponse approveScopeChange(Long scopeChangeId, com.smartgrc.backend.app.audit.dto.ScopeChangeApprovalRequest request, Long currentUserId);
+    List<com.smartgrc.backend.app.audit.dto.AuditScopeChangeResponse> getScopeChanges(Long auditId);
+    List<com.smartgrc.backend.app.audit.dto.AuditScopeChangeResponse> getPendingScopeChanges(Long approverId);
+
+    // ----------------------------------------------------------------------
+    // UC-U1: Reopen Audit Functionality
+    // ----------------------------------------------------------------------
+    AuditResponse reopenAudit(Long auditId, String reason, Long currentUserId);
+
+    // ----------------------------------------------------------------------
+    // UC-U3: Evidence Validation
+    // ----------------------------------------------------------------------
+    AuditEvidenceResponse validateEvidence(Long evidenceId, Long fileSize, String fileType, String fileName);
+
+    // ----------------------------------------------------------------------
+    // UC-U4: Automated Overdue Alerts
+    // ----------------------------------------------------------------------
+    void generateOverdueAlerts();
+    List<com.smartgrc.backend.app.audit.dto.ActionItemAlertResponse> getActionItemAlerts(Long actionItemId);
+    void acknowledgeAlert(Long alertId, Long currentUserId);
+    void resolveAlert(Long alertId, String resolutionNotes, Long currentUserId);
+
+    // ----------------------------------------------------------------------
+    // UC-U5: Report Template Customization
+    // ----------------------------------------------------------------------
+    com.smartgrc.backend.app.audit.dto.AuditReportTemplateResponse createReportTemplate(com.smartgrc.backend.app.audit.dto.AuditReportTemplateRequest request, Long currentUserId);
+    com.smartgrc.backend.app.audit.dto.AuditReportTemplateResponse updateReportTemplate(Long templateId, com.smartgrc.backend.app.audit.dto.AuditReportTemplateRequest request, Long currentUserId);
+    List<com.smartgrc.backend.app.audit.dto.AuditReportTemplateResponse> getReportTemplates(com.smartgrc.backend.app.audit.entity.ReportType reportType);
+    com.smartgrc.backend.app.audit.dto.AuditReportTemplateResponse getDefaultTemplate(com.smartgrc.backend.app.audit.entity.ReportType reportType);
 }

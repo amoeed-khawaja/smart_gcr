@@ -1,9 +1,6 @@
 package com.smartgrc.backend.app.incident.controller;
 
-import com.smartgrc.backend.app.incident.dto.IncidentRequest;
-import com.smartgrc.backend.app.incident.dto.IncidentResponse;
-import com.smartgrc.backend.app.incident.dto.IncidentTaskRequest;
-import com.smartgrc.backend.app.incident.dto.IncidentTaskResponse;
+import com.smartgrc.backend.app.incident.dto.*;
 import com.smartgrc.backend.app.incident.service.IncidentService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -91,5 +88,129 @@ public class IncidentController {
     ) {
         incidentService.deleteTask(incidentId, taskId);
         return ResponseEntity.noContent().build();
+    }
+
+    // ----------------------------------------------------------------------
+    // UC-I2: Incident Workflow & Status
+    // ----------------------------------------------------------------------
+
+    @PostMapping("/{id}/status")
+    public ResponseEntity<IncidentResponse> updateIncidentStatus(
+            @PathVariable Long id,
+            @Valid @RequestBody com.smartgrc.backend.app.incident.dto.UpdateIncidentStatusRequest request
+    ) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        return ResponseEntity.ok(incidentService.updateIncidentStatus(id, request, currentUserId));
+    }
+
+    @GetMapping("/{id}/status-history")
+    public ResponseEntity<List<IncidentStatusHistoryResponse>> getStatusHistory(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(incidentService.getStatusHistory(id));
+    }
+
+    @PostMapping("/{id}/reopen")
+    public ResponseEntity<IncidentResponse> reopenIncident(
+            @PathVariable Long id,
+            @RequestParam String reason
+    ) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        return ResponseEntity.ok(incidentService.reopenIncident(id, reason, currentUserId));
+    }
+
+    // ----------------------------------------------------------------------
+    // UC-I3: Root Cause & Lessons Learned
+    // ----------------------------------------------------------------------
+
+    @PostMapping("/{id}/root-cause")
+    public ResponseEntity<RootCauseRecordResponse> createRootCauseRecord(
+            @PathVariable Long id, @Valid @RequestBody RootCauseRecordRequest request) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        RootCauseRecordResponse created =
+            incidentService.createRootCauseRecord(id, request, currentUserId);
+        return ResponseEntity
+                .created(URI.create("/api/incidents/" + id + "/root-cause/" + created.getId()))
+                .body(created);
+    }
+
+    @PutMapping("/root-cause/{recordId}")
+    public ResponseEntity<com.smartgrc.backend.app.incident.dto.RootCauseRecordResponse> updateRootCauseRecord(
+            @PathVariable Long recordId,
+            @Valid @RequestBody com.smartgrc.backend.app.incident.dto.RootCauseRecordRequest request
+    ) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        return ResponseEntity.ok(incidentService.updateRootCauseRecord(recordId, request, currentUserId));
+    }
+
+    @GetMapping("/{id}/root-cause")
+    public ResponseEntity<com.smartgrc.backend.app.incident.dto.RootCauseRecordResponse> getRootCauseRecord(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(incidentService.getRootCauseRecord(id));
+    }
+
+    @PostMapping("/{id}/lessons-learned")
+    public ResponseEntity<LessonLearnedResponse> createLessonLearned(
+            @PathVariable Long id,
+            @Valid @RequestBody LessonLearnedRequest request
+    ) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        LessonLearnedResponse created =
+            incidentService.createLessonLearned(id, request, currentUserId);
+        return ResponseEntity
+                .created(URI.create("/api/incidents/" + id + "/lessons-learned/" + created.getId()))
+                .body(created);
+    }
+
+    @PutMapping("/lessons-learned/{lessonId}")
+    public ResponseEntity<com.smartgrc.backend.app.incident.dto.LessonLearnedResponse> updateLessonLearned(
+            @PathVariable Long lessonId,
+            @Valid @RequestBody com.smartgrc.backend.app.incident.dto.LessonLearnedRequest request
+    ) {
+        Long currentUserId = 1L; // TODO: Get from JWT
+        return ResponseEntity.ok(incidentService.updateLessonLearned(lessonId, request, currentUserId));
+    }
+
+    @DeleteMapping("/lessons-learned/{lessonId}")
+    public ResponseEntity<Void> deleteLessonLearned(@PathVariable Long lessonId) {
+        incidentService.deleteLessonLearned(lessonId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/lessons-learned")
+    public ResponseEntity<List<com.smartgrc.backend.app.incident.dto.LessonLearnedResponse>> getLessonsLearned(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(incidentService.getLessonsLearned(id));
+    }
+
+    // ----------------------------------------------------------------------
+    // UC-I4: Exceptions Lifecycle with Incident Context
+    // ----------------------------------------------------------------------
+
+    @PostMapping("/{id}/exceptions")
+    public ResponseEntity<IncidentExceptionLinkResponse> linkExceptionToIncident(
+            @PathVariable Long id,
+            @Valid @RequestBody com.smartgrc.backend.app.incident.dto.IncidentExceptionLinkRequest request
+    ) {
+        IncidentExceptionLinkResponse created =
+            incidentService.linkExceptionToIncident(id, request);
+        return ResponseEntity
+                .created(URI.create("/api/incidents/" + id + "/exceptions/" + created.getId()))
+                .body(created);
+    }
+
+    @DeleteMapping("/exceptions/{linkId}")
+    public ResponseEntity<Void> unlinkExceptionFromIncident(@PathVariable Long linkId) {
+        incidentService.unlinkExceptionFromIncident(linkId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/{id}/exceptions")
+    public ResponseEntity<List<IncidentExceptionLinkResponse>> getIncidentExceptions(
+            @PathVariable Long id
+    ) {
+        return ResponseEntity.ok(incidentService.getIncidentExceptions(id));
     }
 }

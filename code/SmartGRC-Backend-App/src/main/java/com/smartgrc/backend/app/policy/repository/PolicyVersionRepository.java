@@ -12,4 +12,15 @@ public interface PolicyVersionRepository extends JpaRepository<PolicyVersion, Lo
     List<PolicyVersion> findByPolicy_IdOrderByVersionNumberDesc(Long policyId);
 
     Optional<PolicyVersion> findByPolicy_IdAndVersionNumber(Long policyId, Integer versionNumber);
+    
+    // UC-Y1, UC-Y2: Enhanced queries
+    Optional<PolicyVersion> findByPolicyIdAndIsPublishedTrue(Long policyId);
+    
+    List<PolicyVersion> findByIsPublishedTrue();
+    
+    List<PolicyVersion> findByIsArchivedTrue();
+    
+    List<PolicyVersion> findByStatus(String status);
+    
+    Optional<PolicyVersion> findByPolicyIdAndActiveTrue(Long policyId);
 }

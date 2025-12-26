@@ -1,143 +1,226 @@
 package com.smartgrc.backend.app.init;
 
-import com.smartgrc.backend.app.incident.entity.Incident;
-import com.smartgrc.backend.app.incident.entity.IncidentSeverity;
-import com.smartgrc.backend.app.incident.entity.IncidentStatus;
-import com.smartgrc.backend.app.incident.entity.IncidentType;
-import com.smartgrc.backend.app.incident.entity.IncidentTask;
-import com.smartgrc.backend.app.incident.repository.IncidentRepository;
-import com.smartgrc.backend.app.incident.repository.IncidentTaskRepository;
+import com.smartgrc.backend.app.incident.entity.*;
+import com.smartgrc.backend.app.incident.repository.*;
 import com.smartgrc.backend.app.user.entity.User;
 import com.smartgrc.backend.app.user.repository.UserRepository;
+import com.smartgrc.backend.app.risk.entity.Risk;
+import com.smartgrc.backend.app.risk.repository.RiskRepository;
+import com.smartgrc.backend.app.control.entity.Control;
+import com.smartgrc.backend.app.control.repository.ControlRepository;
+import com.smartgrc.backend.app.assessment.entity.AssessmentException;
+import com.smartgrc.backend.app.assessment.repository.AssessmentExceptionRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 
+/**
+ * UC-I1, UC-I2, UC-I3, UC-I4: Data seeder for incident management use cases.
+ */
 @Component
 @RequiredArgsConstructor
-@Order(4)
+@Slf4j
+@Order(10)
 public class IncidentDataSeeder implements CommandLineRunner {
 
     private final IncidentRepository incidentRepository;
     private final IncidentTaskRepository incidentTaskRepository;
+    private final IncidentStatusHistoryRepository statusHistoryRepository;
+    private final RootCauseRecordRepository rootCauseRecordRepository;
+    private final LessonLearnedRepository lessonLearnedRepository;
+    private final IncidentExceptionLinkRepository exceptionLinkRepository;
     private final UserRepository userRepository;
+    private final RiskRepository riskRepository;
+    private final ControlRepository controlRepository;
+    private final AssessmentExceptionRepository exceptionRepository;
 
     @Override
-    @Transactional
     public void run(String... args) {
-        // Don’t reseed if incidents already exist
         if (incidentRepository.count() > 0) {
-            System.out.println(">>> IncidentDataSeeder: incidents already exist, skipping.");
+            log.info("Incidents already exist, skipping seeder");
             return;
         }
 
-        // We rely on UserDataSeeder having created these users
-        User admin = userRepository.findByUsername("admin").orElse(null);
-        User riskManager = userRepository.findByUsername("risk_manager").orElse(null);
-        User grcAdmin = userRepository.findByUsername("grc_admin").orElse(null);
+        log.info("Seeding incident management data...");
 
-        if (admin == null || riskManager == null || grcAdmin == null) {
-            System.out.println(">>> IncidentDataSeeder: required users not found (admin / risk_manager / grc_admin). Skipping incident seeding.");
+        List<User> users = userRepository.findAll();
+        if (users.isEmpty()) {
+            log.warn("No users found, skipping incident seeder");
             return;
         }
 
-        System.out.println(">>> IncidentDataSeeder: seeding sample incidents and tasks...");
+        User reporter = users.get(0);
+        User manager = users.size() > 1 ? users.get(1) : users.get(0);
+        User assignee = users.size() > 2 ? users.get(2) : users.get(0);
 
-        // --------------------------------------------------------
-        //  INCIDENT 1 – Unauthorized access to admin portal
-        // --------------------------------------------------------
-        Incident inc1 = Incident.builder()
-                .title("Unauthorized access to admin portal")
-                .description("Suspicious login to admin portal from unknown IP address outside office hours.")
-                .type(IncidentType.SECURITY_INCIDENT)
+        // UC-I1: Create sample incidents
+        Incident incident1 = Incident.builder()
+                .title("Unauthorized Access Attempt")
+                .description("Multiple failed login attempts detected from external IP address")
+                .type(IncidentType.SECURITY)
                 .impact("Confidentiality")
                 .severity(IncidentSeverity.HIGH)
-                .status(IncidentStatus.OPEN)
-                .discoveredAt(LocalDateTime.now().minusDays(2))
-                .resolvedAt(null)
-                .incidentManager(admin)
-                .assignee(riskManager)
-                .build();
-
-        inc1 = incidentRepository.save(inc1);
-
-        IncidentTask inc1Task1 = new IncidentTask();
-        inc1Task1.setIncident(inc1);
-        inc1Task1.setTitle("Disable compromised accounts and reset passwords");
-        inc1Task1.setDescription("Disable affected user accounts in AD and trigger password reset workflow.");
-        inc1Task1.setAssignee(riskManager);
-        inc1Task1.setStatus("OPEN");
-        inc1Task1.setDueDate(LocalDate.now().plusDays(1));
-        incidentTaskRepository.save(inc1Task1);
-
-        IncidentTask inc1Task2 = new IncidentTask();
-        inc1Task2.setIncident(inc1);
-        inc1Task2.setTitle("Review access logs");
-        inc1Task2.setDescription("Review last 30 days of access logs for suspicious activity related to this incident.");
-        inc1Task2.setAssignee(grcAdmin);
-        inc1Task2.setStatus("OPEN");
-        inc1Task2.setDueDate(LocalDate.now().plusDays(3));
-        incidentTaskRepository.save(inc1Task2);
-
-        // --------------------------------------------------------
-        //  INCIDENT 2 – Phishing email campaign
-        // --------------------------------------------------------
-        Incident inc2 = Incident.builder()
-                .title("Phishing email campaign reported by staff")
-                .description("Multiple employees received a phishing email posing as IT support asking for credentials.")
-                .type(IncidentType.SECURITY_INCIDENT)
-                .impact("Confidentiality")
-                .severity(IncidentSeverity.MEDIUM)
                 .status(IncidentStatus.IN_PROGRESS)
-                .discoveredAt(LocalDateTime.now().minusDays(1))
-                .resolvedAt(null)
-                .reporter(grcAdmin)
-                .assignee(riskManager)
+                .occurrenceDateTime(LocalDateTime.now().minusDays(2))
+                .discoveredAt(LocalDateTime.now().minusDays(2))
+                .affectedAssets("Web Server (10.0.1.5), Database Server (10.0.1.10)")
+                .containmentActions("Blocked IP address, reset affected user passwords, enabled additional monitoring")
+                .requiresRegulatoryNotification(true)
+                .regulatoryNotificationDeadline(LocalDateTime.now().plusDays(3))
+                .requiresSignOff(true)
+                .isMajorIncident(true)
+                .priority("P1")
+                .createdBy(reporter)
+                .reporter(reporter)
+                .incidentManager(manager)
+                .assignee(assignee)
                 .build();
+        incident1 = incidentRepository.save(incident1);
 
-        inc2 = incidentRepository.save(inc2);
-
-        IncidentTask inc2Task1 = new IncidentTask();
-        inc2Task1.setIncident(inc2);
-        inc2Task1.setTitle("Send advisory email to all staff");
-        inc2Task1.setDescription("Notify all staff about the phishing campaign and remind them not to click suspicious links.");
-        inc2Task1.setAssignee(admin);
-        inc2Task1.setStatus("OPEN");
-        inc2Task1.setDueDate(LocalDate.now().plusDays(1));
-        incidentTaskRepository.save(inc2Task1);
-
-        // --------------------------------------------------------
-        //  INCIDENT 3 – ERP production outage
-        // --------------------------------------------------------
-        Incident inc3 = Incident.builder()
-                .title("ERP production outage")
-                .description("Main ERP system unavailable for 45 minutes due to database connectivity issues.")
-                .type(IncidentType.SERVICE_DISRUPTION)
+        Incident incident2 = Incident.builder()
+                .title("Data Backup Failure")
+                .description("Automated backup process failed for 3 consecutive days")
+                .type(IncidentType.OPERATIONAL)
                 .impact("Availability")
-                .severity(IncidentSeverity.CRITICAL)
+                .severity(IncidentSeverity.MEDIUM)
                 .status(IncidentStatus.RESOLVED)
-                .discoveredAt(LocalDateTime.now().minusHours(10))
-                .resolvedAt(LocalDateTime.now().minusHours(9))
-                .reporter(riskManager)
-                .assignee(grcAdmin)
+                .occurrenceDateTime(LocalDateTime.now().minusDays(5))
+                .discoveredAt(LocalDateTime.now().minusDays(4))
+                .resolvedAt(LocalDateTime.now().minusDays(1))
+                .affectedAssets("Backup Server (10.0.2.20), Storage Array")
+                .containmentActions("Restored backup service, verified data integrity")
+                .resolutionSummary("Backup service restored. Root cause: disk space exhaustion. Fixed by expanding storage.")
+                .rootCause("Disk space exhaustion on backup server")
+                .postMortemSummary("Lessons learned: Need better monitoring for disk space. Implemented automated alerts.")
+                .priority("P2")
+                .createdBy(reporter)
+                .reporter(reporter)
+                .incidentManager(manager)
+                .assignee(assignee)
                 .build();
+        incident2 = incidentRepository.save(incident2);
 
-        inc3 = incidentRepository.save(inc3);
+        Incident incident3 = Incident.builder()
+                .title("False Positive: Security Alert")
+                .description("Automated security scanner flagged legitimate activity as suspicious")
+                .type(IncidentType.SECURITY)
+                .impact("None")
+                .severity(IncidentSeverity.LOW)
+                .status(IncidentStatus.CLOSED)
+                .occurrenceDateTime(LocalDateTime.now().minusDays(1))
+                .discoveredAt(LocalDateTime.now().minusDays(1))
+                .resolvedAt(LocalDateTime.now().minusHours(2))
+                .isFalsePositive(true)
+                .resolutionSummary("Verified as legitimate activity. Updated scanner rules to prevent future false positives.")
+                .priority("P4")
+                .createdBy(reporter)
+                .reporter(reporter)
+                .incidentManager(manager)
+                .build();
+        incident3 = incidentRepository.save(incident3);
 
-        IncidentTask inc3Task1 = new IncidentTask();
-        inc3Task1.setIncident(inc3);
-        inc3Task1.setTitle("Root cause analysis (RCA)");
-        inc3Task1.setDescription("Perform RCA and document corrective and preventive actions.");
-        inc3Task1.setAssignee(riskManager);
-        inc3Task1.setStatus("IN_PROGRESS");
-        inc3Task1.setDueDate(LocalDate.now().plusDays(5));
-        incidentTaskRepository.save(inc3Task1);
+        // UC-I1: Create tasks for incidents
+        IncidentTask task1 = new IncidentTask();
+        task1.setIncident(incident1);
+        task1.setTitle("Investigate source IP address");
+        task1.setDescription("Trace the source of unauthorized access attempts");
+        task1.setStatus("IN_PROGRESS");
+        task1.setDueDate(LocalDateTime.now().plusDays(1).toLocalDate());
+        task1.setAssignee(assignee);
+        incidentTaskRepository.save(task1);
 
-        System.out.println(">>> IncidentDataSeeder: seeding completed.");
+        IncidentTask task2 = new IncidentTask();
+        task2.setIncident(incident1);
+        task2.setTitle("Review and update firewall rules");
+        task2.setDescription("Ensure firewall rules are properly configured");
+        task2.setStatus("OPEN");
+        task2.setDueDate(LocalDateTime.now().plusDays(2).toLocalDate());
+        task2.setAssignee(assignee);
+        incidentTaskRepository.save(task2);
+
+        // UC-I2: Create status history
+        IncidentStatusHistory history1 = IncidentStatusHistory.builder()
+                .incident(incident1)
+                .previousStatus(IncidentStatus.NEW)
+                .newStatus(IncidentStatus.IN_PROGRESS)
+                .comments("Incident triaged and assigned to security team")
+                .reason("Initial triage")
+                .changedBy(manager)
+                .changedAt(LocalDateTime.now().minusDays(2))
+                .build();
+        statusHistoryRepository.save(history1);
+
+        IncidentStatusHistory history2 = IncidentStatusHistory.builder()
+                .incident(incident2)
+                .previousStatus(IncidentStatus.NEW)
+                .newStatus(IncidentStatus.IN_PROGRESS)
+                .comments("Backup service investigation started")
+                .reason("Service restoration")
+                .changedBy(manager)
+                .changedAt(LocalDateTime.now().minusDays(4))
+                .build();
+        statusHistoryRepository.save(history2);
+
+        IncidentStatusHistory history3 = IncidentStatusHistory.builder()
+                .incident(incident2)
+                .previousStatus(IncidentStatus.IN_PROGRESS)
+                .newStatus(IncidentStatus.RESOLVED)
+                .comments("Backup service restored and verified")
+                .reason("Resolution completed")
+                .changedBy(assignee)
+                .changedAt(LocalDateTime.now().minusDays(1))
+                .build();
+        statusHistoryRepository.save(history3);
+
+        // UC-I3: Create root cause records
+        RootCauseRecord rca1 = RootCauseRecord.builder()
+                .incident(incident2)
+                .rootCauseAnalysis("The backup server ran out of disk space due to retention policy not being properly configured. The system attempted to write backups but failed silently.")
+                .status("COMPLETED")
+                .createdBy(manager)
+                .completedAt(LocalDateTime.now().minusDays(1))
+                .build();
+        rootCauseRecordRepository.save(rca1);
+
+        // UC-I3: Create lessons learned
+        LessonLearned lesson1 = LessonLearned.builder()
+                .incident(incident2)
+                .lesson("Need better monitoring for disk space on critical systems")
+                .improvementAction("Implement automated disk space alerts with thresholds at 80% and 90%")
+                .actionOwnerId(assignee.getId())
+                .actionDueDate(LocalDateTime.now().plusDays(7))
+                .actionStatus("PENDING")
+                .createdBy(manager)
+                .build();
+        lessonLearnedRepository.save(lesson1);
+
+        LessonLearned lesson2 = LessonLearned.builder()
+                .incident(incident2)
+                .lesson("Backup failures should trigger immediate alerts, not fail silently")
+                .improvementAction("Update backup monitoring to send alerts on any failure")
+                .actionOwnerId(assignee.getId())
+                .actionDueDate(LocalDateTime.now().plusDays(5))
+                .actionStatus("IN_PROGRESS")
+                .createdBy(manager)
+                .build();
+        lessonLearnedRepository.save(lesson2);
+
+        // UC-I4: Link exceptions to incidents (if exceptions exist)
+        List<AssessmentException> exceptions = exceptionRepository.findAll();
+        if (!exceptions.isEmpty() && incident1 != null) {
+            IncidentExceptionLink link1 = IncidentExceptionLink.builder()
+                    .incident(incident1)
+                    .exception(exceptions.get(0))
+                    .linkageReason("Exception created due to security incident requiring temporary access")
+                    .build();
+            exceptionLinkRepository.save(link1);
+        }
+
+        log.info("Incident management data seeded successfully");
     }
 }

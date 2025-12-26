@@ -40,4 +40,15 @@ public class IncidentRequest {
     private Long incidentManagerId; // User.id
     private Long assigneeId;        // User.id
     private Long reporterId;        // User.id
+    
+    // UC-I1: Enhanced fields
+    private String affectedAssets; // Comma-separated or JSON list
+    private String containmentActions; // Containment actions
+    private Boolean requiresRegulatoryNotification; // UC-I1
+    private LocalDateTime regulatoryNotificationDeadline; // UC-I1
+    private Boolean requiresSignOff; // UC-I1
+    private Boolean isFalsePositive; // UC-I1
+    private Boolean isMajorIncident; // UC-I1
+    private String priority; // UC-I1: Priority (P1, P2, P3, P4)
+    private LocalDateTime occurrenceDateTime; // UC-I1: When incident occurred
 }
