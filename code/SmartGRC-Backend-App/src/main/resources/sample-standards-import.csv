@@ -1,0 +1,16 @@
+Standard Name,Standard Code,Standard Type,Standard Version,Standard Source,Standard Description,Requirement Code,Requirement Title,Requirement Description,Requirement Category
+ISO/IEC 27001,ISO27001-2022,FRAMEWORK,2022,ISO,Information security management systems — Requirements,A.5.1,Information security policy,Establish and maintain an information security policy,POLICY
+ISO/IEC 27001,ISO27001-2022,FRAMEWORK,2022,ISO,Information security management systems — Requirements,A.5.2,Review of policies for information security,Review policies at planned intervals,POLICY
+ISO/IEC 27001,ISO27001-2022,FRAMEWORK,2022,ISO,Information security management systems — Requirements,A.6.1,Organization of information security,Define roles and responsibilities for information security,ORG
+ISO/IEC 27001,ISO27001-2022,FRAMEWORK,2022,ISO,Information security management systems — Requirements,A.7.1,Human resource security,Ensure employees understand their security responsibilities,HR
+ISO/IEC 27001,ISO27001-2022,FRAMEWORK,2022,ISO,Information security management systems — Requirements,A.8.1,Asset management,Identify and manage information assets,ASSET_MGMT
+ISO/IEC 27002,ISO27002-2022,FRAMEWORK,2022,ISO,Information security controls,5,Organizational controls,Controls related to organizational structure and responsibilities,ORG
+ISO/IEC 27002,ISO27002-2022,FRAMEWORK,2022,ISO,Information security controls,8,Technological controls,Controls related to technology and systems,TECH
+ISO/IEC 27002,ISO27002-2022,FRAMEWORK,2022,ISO,Information security controls,6,People controls,Controls related to human resources and awareness,PEOPLE
+SOC 2 Type II,SOC2-TYPE2,FRAMEWORK,2022,AICPA,Service Organization Control 2,CC1.1,Control Environment,Establish and maintain a control environment,GOVERNANCE
+SOC 2 Type II,SOC2-TYPE2,FRAMEWORK,2022,AICPA,Service Organization Control 2,CC2.1,Communication and Information,Obtain and communicate relevant information,COMMUNICATION
+SOC 2 Type II,SOC2-TYPE2,FRAMEWORK,2022,AICPA,Service Organization Control 2,CC6.1,Logical and Physical Access Controls,Restrict access to systems and data,ACCESS_CONTROL
+PCI DSS,PCI-DSS,REGULATION,4.0,PCI SSC,Payment Card Industry Data Security Standard,Req 1,Install and maintain network security controls,Firewall and network segmentation,NETWORK_SECURITY
+PCI DSS,PCI-DSS,REGULATION,4.0,PCI SSC,Payment Card Industry Data Security Standard,Req 2,Apply secure configurations,Secure system configuration management,SYSTEM_CONFIG
+PCI DSS,PCI-DSS,REGULATION,4.0,PCI SSC,Payment Card Industry Data Security Standard,Req 3,Protect stored cardholder data,Encryption and data protection,DATA_PROTECTION
+

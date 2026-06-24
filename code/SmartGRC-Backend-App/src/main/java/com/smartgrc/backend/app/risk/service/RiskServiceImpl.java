@@ -9,6 +9,7 @@ import com.smartgrc.backend.app.policy.dto.PolicyRiskSummary;
 import com.smartgrc.backend.app.policy.entity.Policy;
 import com.smartgrc.backend.app.risk.dto.*;
 import com.smartgrc.backend.app.risk.entity.*;
+import com.smartgrc.backend.app.risk.repository.RiskCategoryRepository;
 import com.smartgrc.backend.app.risk.repository.RiskLinkRepository;
 import com.smartgrc.backend.app.risk.repository.RiskMitigationRepository;
 import com.smartgrc.backend.app.risk.repository.RiskRepository;
@@ -36,6 +37,7 @@ import java.util.stream.Collectors;
 public class RiskServiceImpl implements RiskService {
 
     private final RiskRepository riskRepository;
+    private final RiskCategoryRepository riskCategoryRepository;
     private final UserRepository userRepository;
     private final ControlRepository controlRepository;
     private final ControlImplementationRepository implementationRepository;
@@ -57,7 +59,12 @@ public class RiskServiceImpl implements RiskService {
         risk.setCause(request.getCause());
         risk.setConsequence(request.getConsequence());
         risk.setRelatedAssets(request.getRelatedAssets());
-        risk.setCategory(request.getCategory());
+        // Handle category - can be null
+        if (request.getCategoryId() != null) {
+            RiskCategory category = riskCategoryRepository.findById(request.getCategoryId())
+                    .orElse(null); // Allow null if category doesn't exist
+            risk.setCategory(category);
+        }
         risk.setType(request.getType());
         risk.setStatus(request.getStatus() != null ? request.getStatus() : RiskStatus.OPEN);
 
@@ -106,7 +113,11 @@ public class RiskServiceImpl implements RiskService {
         if (request.getCause() != null) risk.setCause(request.getCause());
         if (request.getConsequence() != null) risk.setConsequence(request.getConsequence());
         if (request.getRelatedAssets() != null) risk.setRelatedAssets(request.getRelatedAssets());
-        if (request.getCategory() != null) risk.setCategory(request.getCategory());
+        if (request.getCategoryId() != null) {
+            RiskCategory category = riskCategoryRepository.findById(request.getCategoryId())
+                    .orElse(null); // Allow null if category doesn't exist
+            risk.setCategory(category);
+        }
         if (request.getType() != null) risk.setType(request.getType());
         if (request.getStatus() != null) risk.setStatus(request.getStatus());
 
@@ -197,7 +208,21 @@ public class RiskServiceImpl implements RiskService {
 
         Page<Risk> result = riskRepository.findAll(spec, pageable);
 
+        // Filter out risks with invalid categories and map to response
         List<RiskResponse> content = result.getContent().stream()
+                .filter(risk -> {
+                    try {
+                        // Try to access category - if it's missing, this will throw
+                        if (risk.getCategory() != null) {
+                            risk.getCategory().getTitle(); // Trigger lazy load
+                        }
+                        return true;
+                    } catch (Exception e) {
+                        // Category doesn't exist - skip this risk
+                        System.err.println("Skipping risk " + risk.getId() + " - invalid category: " + e.getMessage());
+                        return false;
+                    }
+                })
                 .map(this::toResponse)
                 .toList();
 

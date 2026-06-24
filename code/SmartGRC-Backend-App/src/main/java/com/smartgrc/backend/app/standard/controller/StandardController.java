@@ -16,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/standards")
+@CrossOrigin(origins = "http://localhost:3000")
 @RequiredArgsConstructor
 public class StandardController {
 

@@ -22,7 +22,7 @@ public class RiskRequest {
     private String consequence;
     private String relatedAssets;
 
-    private RiskCategory category;
+    private Long categoryId; // Changed from RiskCategory to Long for easier frontend integration
     private RiskType type;
     private RiskStatus status;        // optional on create, default OPEN if null
 

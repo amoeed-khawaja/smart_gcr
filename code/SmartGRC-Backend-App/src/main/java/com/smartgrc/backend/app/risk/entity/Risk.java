@@ -43,8 +43,8 @@ public class Risk extends BaseEntity {
     @Column(length = 500)
     private String relatedAssets; // Related assets/systems (comma-separated or JSON)
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "category_id")
+    @ManyToOne(fetch = FetchType.LAZY, optional = true)
+    @JoinColumn(name = "category_id", nullable = true)
     private RiskCategory category;
 // Operational, Strategic, Compliance...
 

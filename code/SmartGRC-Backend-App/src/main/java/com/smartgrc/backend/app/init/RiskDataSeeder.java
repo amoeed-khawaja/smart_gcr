@@ -8,6 +8,7 @@ import com.smartgrc.backend.app.risk.repository.RiskLinkRepository;
 import com.smartgrc.backend.app.risk.repository.RiskMitigationRepository;
 import com.smartgrc.backend.app.risk.repository.RiskRepository;
 import com.smartgrc.backend.app.risk.repository.RiskReviewRepository;
+import com.smartgrc.backend.app.risk.repository.RiskCategoryRepository;
 import com.smartgrc.backend.app.standard.entity.Standard;
 import com.smartgrc.backend.app.standard.repository.StandardRepository;
 import com.smartgrc.backend.app.user.entity.User;
@@ -19,6 +20,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -34,6 +36,7 @@ public class RiskDataSeeder implements CommandLineRunner {
     private final RiskLinkRepository linkRepository;
     private final RiskMitigationRepository mitigationRepository;
     private final RiskReviewRepository reviewRepository;
+    private final RiskCategoryRepository riskCategoryRepository;
     private final UserRepository userRepository;
     private final ControlRepository controlRepository;
     private final StandardRepository standardRepository;
@@ -41,12 +44,69 @@ public class RiskDataSeeder implements CommandLineRunner {
     @Override
     @Transactional
     public void run(String... args) {
-        if (riskRepository.count() > 0) {
-            System.out.println(">>> RiskDataSeeder: risks already exist, skipping.");
-            return;
+        // Check if seed data already exists
+        long existingCount = riskRepository.count();
+        if (existingCount > 0) {
+            // Check if our seed data already exists
+            boolean hasSeedData = riskRepository.findByCode("RISK-001").isPresent();
+            if (hasSeedData) {
+                System.out.println(">>> RiskDataSeeder: seed data already exists, skipping.");
+                return;
+            } else {
+                // Clear existing data to reseed
+                System.out.println(">>> RiskDataSeeder: clearing existing data to reseed...");
+                riskRepository.deleteAll();
+                riskCategoryRepository.deleteAll();
+            }
         }
 
         System.out.println(">>> RiskDataSeeder: seeding comprehensive risk data...");
+
+        // Always create risk categories first to ensure they exist
+        RiskCategory operationalCategory = riskCategoryRepository.findByTitle("Operational Risk")
+                .orElseGet(() -> {
+                    RiskCategory cat = RiskCategory.builder()
+                            .title("Operational Risk")
+                            .summary("Risks related to day-to-day business operations")
+                            .build();
+                    return riskCategoryRepository.save(cat);
+                });
+
+        RiskCategory strategicCategory = riskCategoryRepository.findByTitle("Strategic Risk")
+                .orElseGet(() -> {
+                    RiskCategory cat = RiskCategory.builder()
+                            .title("Strategic Risk")
+                            .summary("Risks related to strategic business decisions and objectives")
+                            .build();
+                    return riskCategoryRepository.save(cat);
+                });
+
+        RiskCategory complianceCategory = riskCategoryRepository.findByTitle("Compliance Risk")
+                .orElseGet(() -> {
+                    RiskCategory cat = RiskCategory.builder()
+                            .title("Compliance Risk")
+                            .summary("Risks related to regulatory and legal compliance")
+                            .build();
+                    return riskCategoryRepository.save(cat);
+                });
+
+        RiskCategory technologyCategory = riskCategoryRepository.findByTitle("Technology Risk")
+                .orElseGet(() -> {
+                    RiskCategory cat = RiskCategory.builder()
+                            .title("Technology Risk")
+                            .summary("Risks related to technology infrastructure and systems")
+                            .build();
+                    return riskCategoryRepository.save(cat);
+                });
+
+        RiskCategory peopleCategory = riskCategoryRepository.findByTitle("People Risk")
+                .orElseGet(() -> {
+                    RiskCategory cat = RiskCategory.builder()
+                            .title("People Risk")
+                            .summary("Risks related to human resources and personnel")
+                            .build();
+                    return riskCategoryRepository.save(cat);
+                });
 
         // Get required entities
         User admin = userRepository.findByUsername("admin")
@@ -62,6 +122,7 @@ public class RiskDataSeeder implements CommandLineRunner {
         Standard pci = findStandard(standards, "PCI DSS");
 
         // UC-R1 & UC-R2: Risk 1 - High Inherent Risk (Data Breach)
+        LocalDateTime now = LocalDateTime.now();
         Risk risk1 = Risk.builder()
                 .code("RISK-001")
                 .title("Unauthorized Data Access - Customer PII")
@@ -70,6 +131,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("Insufficient input validation, weak authentication controls, lack of network segmentation")
                 .consequence("Data breach affecting 10,000+ customers, regulatory fines up to $2M, reputation damage, customer churn")
                 .relatedAssets("Customer Database (DB-PROD-01), Web Application Server (APP-WEB-01), Identity Provider (IDP-AZURE)")
+                .category(operationalCategory)
                 .type(RiskType.THREAT)
                 .status(RiskStatus.OPEN)
                 .owner(admin) // UC-R2: Mandatory owner
@@ -80,6 +142,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .isArchived(false)
                 .riskAppetiteThreshold(12)
                 .build();
+        risk1.setUpdatedAt(now);
         risk1.computeInherentScore(); // Score: 20 (Critical)
         risk1 = riskRepository.save(risk1);
 
@@ -141,6 +204,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("Insufficient patch management process, lack of automated patching, resource constraints")
                 .consequence("Network compromise, lateral movement, potential data exfiltration, service disruption")
                 .relatedAssets("Firewall (FW-PERIMETER-01), Network Switches (SW-CORE-01), Domain Controllers (DC-AD-01)")
+                .category(operationalCategory)
                 .type(RiskType.VULNERABILITY)
                 .status(RiskStatus.IN_TREATMENT)
                 .owner(admin)
@@ -153,6 +217,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .isArchived(false)
                 .riskAppetiteThreshold(12)
                 .build();
+        risk2.setUpdatedAt(now);
         risk2.computeInherentScore(); // Score: 12 (High)
         risk2 = riskRepository.save(risk2);
 
@@ -193,6 +258,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("Lack of security awareness, insufficient training, human error")
                 .consequence("Credential theft, potential account compromise, limited data exposure")
                 .relatedAssets("Email System (EXCHANGE-01), User Workstations")
+                .category(peopleCategory)
                 .type(RiskType.PEOPLE)
                 .status(RiskStatus.OPEN)
                 .owner(admin)
@@ -203,6 +269,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .isArchived(false)
                 .riskAppetiteThreshold(12)
                 .build();
+        risk3.setUpdatedAt(now);
         risk3.computeInherentScore(); // Score: 6 (Medium)
         risk3 = riskRepository.save(risk3);
 
@@ -231,6 +298,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("System decommissioned, replaced by modern alternative")
                 .consequence("N/A - system no longer in use")
                 .relatedAssets("Legacy Server (LEGACY-APP-01)")
+                .category(technologyCategory)
                 .type(RiskType.TECHNOLOGY)
                 .status(RiskStatus.CLOSED)
                 .owner(admin)
@@ -242,6 +310,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .isArchived(false)
                 .riskAppetiteThreshold(12)
                 .build();
+        risk4.setUpdatedAt(now);
         risk4.computeInherentScore(); // Score: 1 (Low)
         risk4.computeResidualScore();
         risk4 = riskRepository.save(risk4);
@@ -255,6 +324,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("Legacy password policy with minimal requirements")
                 .consequence("Account compromise, unauthorized access")
                 .relatedAssets("Active Directory (AD-DC-01)")
+                .category(operationalCategory)
                 .type(RiskType.PROCESS)
                 .status(RiskStatus.CLOSED)
                 .owner(admin)
@@ -267,6 +337,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .archivedDate(LocalDate.now().minusMonths(2))
                 .riskAppetiteThreshold(12)
                 .build();
+        risk5.setUpdatedAt(now);
         risk5.computeInherentScore(); // Score: 6 (Medium)
         risk5.computeResidualScore();
         risk5 = riskRepository.save(risk5);
@@ -298,6 +369,7 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .cause("Business requirement for vendor access to operational systems")
                 .consequence("Limited exposure of non-sensitive operational data, minimal business impact")
                 .relatedAssets("Vendor Portal (VENDOR-PORTAL-01)")
+                .category(strategicCategory)
                 .type(RiskType.PROCESS)
                 .status(RiskStatus.APPROVED)
                 .owner(admin)
@@ -308,10 +380,154 @@ public class RiskDataSeeder implements CommandLineRunner {
                 .isArchived(false)
                 .riskAppetiteThreshold(12)
                 .build();
+        risk6.setUpdatedAt(now);
         risk6.computeInherentScore(); // Score: 4 (Low)
         risk6.computeResidualScore();
         risk6.calculateReviewFrequency();
         risk6 = riskRepository.save(risk6);
+
+        // Additional comprehensive risks
+        // Operational Risks
+        Risk risk7 = Risk.builder()
+                .code("RISK-007")
+                .title("Ransomware Attack")
+                .description("Risk of ransomware attack encrypting critical business systems")
+                .scenario("Malicious actor deploys ransomware through phishing email or unpatched vulnerability")
+                .cause("Insufficient email security, lack of user awareness, delayed patching")
+                .consequence("Business operations halted, data loss, financial impact, reputation damage")
+                .relatedAssets("Email System, File Servers, Backup Systems")
+                .category(operationalCategory)
+                .type(RiskType.THREAT)
+                .status(RiskStatus.IN_TREATMENT)
+                .owner(admin)
+                .likelihood(3)
+                .impact(5)
+                .treatmentType(TreatmentType.MITIGATE)
+                .treatmentPlan("Implement email security gateway, enhance backup procedures, conduct security awareness training")
+                .treatmentDueDate(LocalDate.now().plusMonths(2))
+                .treatmentStatus(TreatmentStatus.IN_PROGRESS)
+                .isArchived(false)
+                .riskAppetiteThreshold(12)
+                .build();
+        risk7.setUpdatedAt(now);
+        risk7.computeInherentScore(); // Score: 15 (High)
+        risk7 = riskRepository.save(risk7);
+        risk7.computeResidualScore();
+        risk7.calculateReviewFrequency();
+        riskRepository.save(risk7);
+
+        // Strategic Risks
+        Risk risk8 = Risk.builder()
+                .code("RISK-008")
+                .title("Third-Party Vendor Data Breach")
+                .description("Risk of data breach through compromised third-party vendor")
+                .scenario("Vendor's systems compromised, leading to exposure of shared data")
+                .cause("Insufficient vendor security assessments, lack of contractual security requirements")
+                .consequence("Data exposure, regulatory fines, customer trust loss, business disruption")
+                .relatedAssets("Vendor Systems, Shared Data Repositories")
+                .category(strategicCategory)
+                .type(RiskType.PROCESS)
+                .status(RiskStatus.OPEN)
+                .owner(admin)
+                .likelihood(2)
+                .impact(4)
+                .treatmentType(TreatmentType.MITIGATE)
+                .treatmentPlan("Enhance vendor security assessment process, implement vendor risk management program")
+                .treatmentStatus(TreatmentStatus.NOT_STARTED)
+                .isArchived(false)
+                .riskAppetiteThreshold(12)
+                .build();
+        risk8.setUpdatedAt(now);
+        risk8.computeInherentScore(); // Score: 8 (Medium)
+        risk8 = riskRepository.save(risk8);
+        risk8.computeResidualScore();
+        risk8.calculateReviewFrequency();
+        riskRepository.save(risk8);
+
+        // Compliance Risks
+        Risk risk9 = Risk.builder()
+                .code("RISK-009")
+                .title("GDPR Non-Compliance")
+                .description("Risk of GDPR violation leading to regulatory fines")
+                .scenario("Failure to comply with GDPR requirements results in regulatory investigation and fines")
+                .cause("Insufficient data protection measures, lack of privacy by design, inadequate consent management")
+                .consequence("Regulatory fines up to 4% of revenue, legal action, reputation damage")
+                .relatedAssets("Customer Data Systems, Privacy Management Systems")
+                .category(complianceCategory)
+                .type(RiskType.PROCESS)
+                .status(RiskStatus.IN_TREATMENT)
+                .owner(admin)
+                .likelihood(2)
+                .impact(5)
+                .treatmentType(TreatmentType.MITIGATE)
+                .treatmentPlan("Implement GDPR compliance program, enhance data protection controls, privacy impact assessments")
+                .treatmentDueDate(LocalDate.now().plusMonths(6))
+                .treatmentStatus(TreatmentStatus.IN_PROGRESS)
+                .isArchived(false)
+                .riskAppetiteThreshold(12)
+                .build();
+        risk9.setUpdatedAt(now);
+        risk9.computeInherentScore(); // Score: 10 (Medium-High)
+        risk9 = riskRepository.save(risk9);
+        risk9.computeResidualScore();
+        risk9.calculateReviewFrequency();
+        riskRepository.save(risk9);
+
+        // Technology Risks
+        Risk risk10 = Risk.builder()
+                .code("RISK-010")
+                .title("Cloud Service Provider Outage")
+                .description("Risk of extended cloud service provider outage affecting business operations")
+                .scenario("Cloud provider experiences extended outage, affecting critical business applications")
+                .cause("Single cloud provider dependency, lack of redundancy, insufficient disaster recovery planning")
+                .consequence("Business operations disrupted, revenue loss, customer dissatisfaction")
+                .relatedAssets("Cloud Infrastructure (AWS/Azure), Business Applications")
+                .category(technologyCategory)
+                .type(RiskType.TECHNOLOGY)
+                .status(RiskStatus.OPEN)
+                .owner(admin)
+                .likelihood(2)
+                .impact(4)
+                .treatmentType(TreatmentType.MITIGATE)
+                .treatmentPlan("Implement multi-cloud strategy, enhance disaster recovery capabilities")
+                .treatmentStatus(TreatmentStatus.NOT_STARTED)
+                .isArchived(false)
+                .riskAppetiteThreshold(12)
+                .build();
+        risk10.setUpdatedAt(now);
+        risk10.computeInherentScore(); // Score: 8 (Medium)
+        risk10 = riskRepository.save(risk10);
+        risk10.computeResidualScore();
+        risk10.calculateReviewFrequency();
+        riskRepository.save(risk10);
+
+        // People Risks
+        Risk risk11 = Risk.builder()
+                .code("RISK-011")
+                .title("Insider Threat - Malicious Employee")
+                .description("Risk of malicious insider causing data breach or system damage")
+                .scenario("Disgruntled employee with privileged access intentionally causes data breach")
+                .cause("Insufficient access controls, lack of monitoring, inadequate background checks")
+                .consequence("Data breach, system damage, financial loss, reputation damage")
+                .relatedAssets("All Systems, Privileged Accounts")
+                .category(peopleCategory)
+                .type(RiskType.PEOPLE)
+                .status(RiskStatus.OPEN)
+                .owner(admin)
+                .likelihood(1)
+                .impact(4)
+                .treatmentType(TreatmentType.MITIGATE)
+                .treatmentPlan("Implement privileged access management, enhance monitoring, conduct background checks")
+                .treatmentStatus(TreatmentStatus.NOT_STARTED)
+                .isArchived(false)
+                .riskAppetiteThreshold(12)
+                .build();
+        risk11.setUpdatedAt(now);
+        risk11.computeInherentScore(); // Score: 4 (Low)
+        risk11 = riskRepository.save(risk11);
+        risk11.computeResidualScore();
+        risk11.calculateReviewFrequency();
+        riskRepository.save(risk11);
 
         System.out.println(">>> RiskDataSeeder: completed seeding " + riskRepository.count() + " risks with links, mitigations, and reviews.");
     }

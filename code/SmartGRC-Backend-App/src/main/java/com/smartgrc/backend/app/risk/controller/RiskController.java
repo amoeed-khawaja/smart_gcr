@@ -15,6 +15,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/risks")
+@CrossOrigin(origins = "http://localhost:3000")
 @RequiredArgsConstructor
 public class RiskController {
 
@@ -29,6 +30,23 @@ public class RiskController {
     public RiskResponse update(@PathVariable Long id,
                                @RequestBody RiskRequest request) {
         return riskService.update(id, request);
+    }
+
+    @GetMapping
+    public List<RiskResponse> getAll() {
+        try {
+            // Use search with empty criteria to get all risks
+            RiskSearchRequest emptyRequest = new RiskSearchRequest();
+            emptyRequest.setPage(0);
+            emptyRequest.setSize(1000); // Large size to get all
+            return riskService.search(emptyRequest, 0, 1000).getContent();
+        } catch (Exception e) {
+            // If there's a data integrity issue (e.g., missing categories), 
+            // return empty list and log the error
+            System.err.println("Error loading risks: " + e.getMessage());
+            e.printStackTrace();
+            return java.util.Collections.emptyList();
+        }
     }
 
     @GetMapping("/{id}")

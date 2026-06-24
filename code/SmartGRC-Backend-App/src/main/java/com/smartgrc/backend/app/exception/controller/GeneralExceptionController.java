@@ -10,7 +10,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/exceptions")
 @RequiredArgsConstructor
-public class ExceptionController {
+public class GeneralExceptionController {
 
     private final ExceptionService service;
 
@@ -34,3 +34,4 @@ public class ExceptionController {
         return service.list();
     }
 }
+
